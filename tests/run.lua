@@ -410,6 +410,19 @@ test("the start of the text is where an arrow comes from", function()
   )
 end)
 
+test("text is not asked for in a prompt buffer, which input methods skip", function()
+  local original, types = vim.ui.input, {}
+  vim.ui.input = function(opts)
+    types[#types + 1] = opts.win.bo.buftype
+  end
+  start(relation, "ascii")
+  keys("2G12|\\t")
+  keys("G5o<Esc>\\S")
+  keys("\\i")
+  vim.ui.input = original
+  eq({ "nofile", "nofile", "nofile" }, types)
+end)
+
 test("jump without anything to jump to", function()
   eq({ "1:1", "1:1" }, stops({ "a - b | c" }, "ascii", "]]", "]l"))
 end)

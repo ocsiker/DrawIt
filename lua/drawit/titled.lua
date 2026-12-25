@@ -6,6 +6,7 @@ local lines = require("drawit.lines")
 local links = require("drawit.links")
 local move = require("drawit.move")
 local notify = require("drawit.notify")
+local prompt = require("drawit.prompt")
 local shapes = require("drawit.shapes")
 local surround = require("drawit.surround")
 
@@ -136,12 +137,12 @@ function M.draw(row, col, texts, mode, has_title)
 end
 
 ---Asks for the texts in a new box.
----@param prompt string
+---@param question string
 ---@param state drawit.State
 ---@param run fun(texts: string[]) draws the box
-function M.ask(prompt, state, run)
+function M.ask(question, state, run)
   local buf, tick = api.nvim_get_current_buf(), api.nvim_buf_get_changedtick(0)
-  vim.ui.input({ prompt = prompt }, function(input)
+  prompt.input({ prompt = question }, function(input)
     local texts = M.parse(input or "")
     if #texts == 0 then
       return

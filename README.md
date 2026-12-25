@@ -77,6 +77,8 @@ comes from. The boxes move apart if the line is too short. Press `\t` again to c
 the text, or clear it to remove it. Right after `\a` or `\l` you do not have to move:
 `\t` takes the new line. Anywhere else, you choose a line by letter.
 
+Plugins for typing Vietnamese, such as vietnamese.nvim, work in the input window too.
+
 `\T` hides the text on all lines, to see only the shape of a diagram, and shows it again.
 It stays in the file. It is also shown again when you press `\t` or stop DrawIt.
 
