@@ -132,6 +132,18 @@ mouse, then use:
     <localleader>A	arrow, the other way
     <localleader>e	ellipse
 
+							*drawit-connect*
+In Normal mode, these connect two boxes:
+
+    <localleader>a	arrow from the box at the cursor to another one
+    <localleader>l	the same without an arrowhead
+    <localleader>A	a sloped arrow, or see `connectors`
+    <localleader>L	a sloped line
+
+Every other box on the screen gets a letter. Type the one to go to; any other
+key cancels. The line goes around text and other boxes, and crosses other
+lines only if it has to. If the cursor is not in a box, choose both boxes.
+
 							*drawit-connectors*
 Lines and arrows go up or down first and then sideways. If an end is on the
 side of a frame, they leave or enter it at a right angle. "The other way" is a

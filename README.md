@@ -40,11 +40,26 @@ If DrawIt starts with "single lines" and you want `+--+`, your config still has
 3. Draw a box: press `<C-v>`, select an area, then press `\b`.
 4. Put a box around text you already have: move onto it and press `\s`.
 5. Erase a line: move onto it and press `\x`.
-6. Connect two boxes: press `<C-v>`, select from one to the other, then press `\a`.
+6. Connect two boxes: in one of them press `\a`, then the letter shown on the other.
 7. Forgot a key? `\?` lists them all.
 8. Press `<leader>uo` again to stop.
 
 ## Lines and arrows
+
+To connect two boxes, move into the first one and press `\a` for an arrow or `\l` for
+a line without an arrowhead. Every other box on the screen gets a letter; type the one
+to go to. The line finds its way around text and other boxes, and the cursor stays, so
+you can connect the box to several others. Outside a box, you choose both by letter.
+
+```
++-----+  +-----+  +-----+
+| abc |  | mid |  | def |
++--+--+  +-----+  +-----+
+   |                 ^
+   +-----------------+
+```
+
+To draw a line anywhere else, select where it goes:
 
 Select from the start to the end with `<C-v>`, then press `\a` for an arrow or `\l`
 for a line without an arrowhead. They go down (or up) first and then sideways:
@@ -215,6 +230,8 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>x` | erase the line under the cursor |
 | `<localleader>X` | erase everything connected to it |
 | `<BS>` | toggle erase mode |
+| `<localleader>a` `<localleader>l` | arrow or line from the box at the cursor to another one |
+| `<localleader>A` `<localleader>L` | same, sloped |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |

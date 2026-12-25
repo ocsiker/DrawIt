@@ -3,6 +3,7 @@
 local Canvas = require("drawit.canvas")
 local brush = require("drawit.brush")
 local config = require("drawit.config")
+local connect = require("drawit.connect")
 local draw = require("drawit.draw")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
@@ -64,6 +65,27 @@ local function put(opaque)
       brush.put(register, opaque)
     end
   end
+end
+
+-- A line between the ends of the selection, or in normal mode between two boxes.
+local function connector(desc, opts)
+  local draw_selected = visual(function(region, state)
+    shapes[opts.arrow and "arrow" or "line"](region, state, opts.other)
+  end)
+  return {
+    mode = { "n", "x" },
+    desc = desc,
+    run = function(state)
+      if fn.mode() ~= "n" then
+        draw_selected(state)
+        return
+      end
+      local problem = connect.connect(state, opts)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  }
 end
 
 ---@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean }>
@@ -182,22 +204,10 @@ local actions = {
     end,
   },
   box = { mode = "x", desc = "Box", run = visual(shapes.box) },
-  line = { mode = "x", desc = "Line", run = visual(shapes.line) },
-  arrow = { mode = "x", desc = "Arrow", run = visual(shapes.arrow) },
-  line_other = {
-    mode = "x",
-    desc = "Line, other style",
-    run = visual(function(region, state)
-      shapes.line(region, state, true)
-    end),
-  },
-  arrow_other = {
-    mode = "x",
-    desc = "Arrow, other style",
-    run = visual(function(region, state)
-      shapes.arrow(region, state, true)
-    end),
-  },
+  line = connector("Line", { arrow = false }),
+  arrow = connector("Arrow", { arrow = true }),
+  line_other = connector("Line, other style", { arrow = false, other = true }),
+  arrow_other = connector("Arrow, other style", { arrow = true, other = true }),
   jump = {
     mode = { "n", "x" },
     desc = "Jump to a box or line",

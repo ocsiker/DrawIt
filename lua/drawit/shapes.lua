@@ -192,6 +192,22 @@ function M.arrow(r, state, other)
   canvas:commit()
 end
 
+---Draws a line through cells that are next to each other.
+---@param canvas drawit.Canvas
+---@param cells integer[][]
+---@param mode drawit.Mode
+---@param head? "up"|"down"|"left"|"right" put an arrowhead on the last cell but one
+function M.path(canvas, cells, mode, head)
+  for i = 2, head and #cells - 1 or #cells do
+    local from, to = cells[i - 1], cells[i]
+    straight(canvas, from[1], from[2], to[1], to[2], mode)
+  end
+  if head then
+    local cell = cells[#cells - 1]
+    canvas:set(cell[1], cell[2], ({ up = "^", down = "v", left = "<", right = ">" })[head])
+  end
+end
+
 ---@param r drawit.Region
 ---@param state drawit.State
 function M.box(r, state)
