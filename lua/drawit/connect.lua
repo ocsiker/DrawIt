@@ -290,6 +290,8 @@ function M.connect(state, opts)
   end
   shapes.path(canvas, cells, state.mode, opts.arrow and dir or nil)
   canvas:commit()
+  -- So that text can be put on it right away, see label.lua.
+  state.connected = { cell = cells[2], tick = api.nvim_buf_get_changedtick(0) }
 end
 
 return M

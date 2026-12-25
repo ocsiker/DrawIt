@@ -76,6 +76,7 @@ M.defaults = {
     put_brush = "<localleader>p",
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
+    label = "<localleader>t", -- text on a line
     help = "<localleader>?",
     jump = "<localleader><localleader>",
     next_box = "]]",

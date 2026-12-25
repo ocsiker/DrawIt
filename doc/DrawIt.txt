@@ -144,6 +144,19 @@ Every other box on the screen gets a letter. Type the one to go to; any other
 key cancels. The line goes around text and other boxes, and crosses other
 lines only if it has to. If the cursor is not in a box, choose both boxes.
 
+							*drawit-label*
+<localleader>t		Ask for text to put on the line at the cursor, as
+			"start | middle | end", such as "1 | has | N" for a
+			relation. "1 | N" is for the ends only, and text
+			without "|" for the middle. The start is where an
+			arrow comes from, or else the left or upper end.
+			Text that is there already can be changed, or removed
+			with an empty answer. Boxes move if there is too
+			little room. If the cursor is not on a line, this is
+			for the line just drawn with <localleader>a or
+			<localleader>l, or one you choose by letter. Only for
+			lines with straight parts.
+
 							*drawit-connectors*
 Lines and arrows go up or down first and then sideways. If an end is on the
 side of a frame, they leave or enter it at a right angle. "The other way" is a
@@ -223,7 +236,7 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
 		  toggle_erase erase_line erase_figure surround move
-		  fill canvas repair open_below open_above enter
+		  label fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
 		  jump next_box prev_box next_line prev_line
 		  box line arrow line_other arrow_other ellipse help

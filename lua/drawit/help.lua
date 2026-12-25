@@ -44,6 +44,7 @@ local sections = {
     { "erase the line at the cursor", "erase_line" },
     { "erase everything connected to it", "erase_figure" },
     { "erase mode on or off", "toggle_erase" },
+    { "text at the ends and in the middle of a line", "label" },
     { "repair the drawing", "repair" },
     { "fill an area", "fill" },
     { "new row, lines are continued", "open_below", "open_above" },

@@ -339,6 +339,61 @@ test("jump to lines", function()
   eq({ "2:6", "4:3", "4:9", "2:6", "4:9" }, stops(content, "ascii", "]l", "]l", "]l", "]l", "[l"))
 end)
 
+-- Types text for the line at a cell, or at the cursor.
+local function labelled(content, position, ...)
+  start(content, "ascii")
+  local original, defaults = vim.ui.input, {}
+  for _, answer in ipairs({ ... }) do
+    vim.ui.input = function(opts, on_confirm)
+      defaults[#defaults + 1] = opts.default
+      on_confirm(answer)
+    end
+    keys(position .. "\\t")
+    vim.wait(20)
+  end
+  vim.ui.input = original
+  local result = lines()
+  drawit.stop()
+  return result, defaults
+end
+
+local relation = {
+  "+------+               +-------+",
+  "| User +-------------->| Order |",
+  "+------+               +-------+",
+}
+
+test("text at the ends and in the middle of a line", function()
+  local result, defaults = labelled(relation, "2G12|", "1 | has | N", "1 | owns | 0..*")
+  eq({ "+------+ 1  owns  0..* +-------+", relation[2], relation[3] }, result)
+  eq({ "", "1 | has | N" }, defaults)
+  -- removed again, and only in the middle
+  eq(relation, (labelled(relation, "2G12|", "1 | has | N", "")))
+  eq({ "+------+      has      +-------+", relation[2], relation[3] }, (labelled(relation, "2G12|", "has")))
+end)
+
+test("text makes room on a short line", function()
+  eq(
+    { "+---+ 1  has  N +---+", "| a +---------->| b |", "+---+           +---+" },
+    (labelled({ "+---+ +---+", "| a +>| b |", "+---+ +---+" }, "2G7|", "1 | has | N"))
+  )
+end)
+
+test("text beside a line that goes down", function()
+  local content = { "+---+", "| a |", "+-+-+", "  |", "  v", "+---+", "| b |", "+---+" }
+  eq(
+    { "+---+", "| a |", "+-+-+", "  | 1", "  | has", "  v N", "+---+", "| b |", "+---+" },
+    (labelled(content, "4G3|", "1 | has | N"))
+  )
+end)
+
+test("the start of the text is where an arrow comes from", function()
+  eq(
+    { "+---+ N         1 +---+", "| a |<------------+ b |", "+---+             +---+" },
+    (labelled({ "+---+             +---+", "| a |<------------+ b |", "+---+             +---+" }, "2G9|", "1 | N"))
+  )
+end)
+
 test("jump without anything to jump to", function()
   eq({ "1:1", "1:1" }, stops({ "a - b | c" }, "ascii", "]]", "]l"))
 end)

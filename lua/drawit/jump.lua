@@ -145,7 +145,9 @@ local function line_targets(canvas)
   local targets = {}
   for row = 1, api.nvim_buf_line_count(0) do
     for col = 1, #canvas:row(row) do
-      if not seen[key(row, col)] and size(row, col) > 1 then
+      -- A line can also be just an arrowhead between two boxes.
+      local least = lines.heads[canvas:get(row, col)] and 1 or 2
+      if not seen[key(row, col)] and size(row, col) >= least then
         targets[#targets + 1] = { row, col }
       end
     end
@@ -357,6 +359,22 @@ function M.choose_box(boxes)
   sort_targets(targets)
   local chosen = choose(targets, first, last)
   return chosen and chosen.box
+end
+
+---Lets the user choose a line on the screen by letter. A single one is taken
+---without asking.
+---@return integer[]? cell a cell on the line, nil if cancelled
+---@return string? problem
+function M.choose_line()
+  local first, last = visible_rows()
+  local targets = vim.tbl_filter(function(target)
+    return target.kind == "line"
+  end, visible_targets(first, last))
+  if #targets == 0 then
+    return nil, "there is no line on the screen"
+  end
+  local chosen = #targets == 1 and targets[1] or choose(targets, first, last)
+  return chosen and { chosen.row, chosen.col }
 end
 
 return M

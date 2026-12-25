@@ -59,6 +59,24 @@ you can connect the box to several others. Outside a box, you choose both by let
    +-----------------+
 ```
 
+### Text on a line
+
+Press `\t` on a line to write at both ends and in the middle, as for relations in a
+database. Type `start | middle | end`, for example `1 | has | N`:
+
+```
++------+ 1    has    N +-------+
+| User +-------------->| Order |
++------+               +-------+
+```
+
+`1 | N` writes only at the ends, `has` only in the middle. The start is where the arrow
+comes from. The boxes move apart if the line is too short. Press `\t` again to change
+the text, or clear it to remove it. Right after `\a` or `\l` you do not have to move:
+`\t` takes the new line. Anywhere else, you choose a line by letter.
+
+### Lines between two places
+
 To draw a line anywhere else, select where it goes:
 
 Select from the start to the end with `<C-v>`, then press `\a` for an arrow or `\l`
@@ -232,6 +250,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<BS>` | toggle erase mode |
 | `<localleader>a` `<localleader>l` | arrow or line from the box at the cursor to another one |
 | `<localleader>A` `<localleader>L` | same, sloped |
+| `<localleader>t` | text at the ends and in the middle of a line |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
