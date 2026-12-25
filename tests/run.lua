@@ -733,6 +733,30 @@ test("the cells of a table get wider together", function()
   )
 end)
 
+test("enter after typing stays in the frame", function()
+  -- Typing moves the side to the right until insert mode ends. Blanks at the end
+  -- must not take the cursor to the other side of it.
+  local box = { "+-----+", "| abc |", "+-----+" }
+  for _, blanks in ipairs({ "", " ", "    " }) do
+    eq(
+      { "+--------+", "| abc de |", "| fg     |", "+--------+" },
+      edited(box, "2G5|a de" .. blanks .. "<CR>fg<Esc>")
+    )
+  end
+  eq({ "+-----+", "| a   |", "| b   |", "| c   |", "+-----+" }, edited({ "+-----+", "|     |", "+-----+" }, "2G3|ia <CR>b <CR>c<Esc>"))
+end)
+
+test("a new row that is too long does not write over the box beside it", function()
+  eq(
+    { "+----------+  +---+", "| ab       |  | x |", "| long one |  |   |", "| more     |  |   |", "| cd       |  | y |", "+----------+  +---+" },
+    edited(pair, "2G4|a<CR>long one<CR>more<Esc>")
+  )
+  eq(
+    { "+----------+  +---+", "| ab       |  | x |", "| long one |  |   |", "| cd       |  | y |", "+----------+  +---+" },
+    edited(pair, "2G4|olong one<Esc>")
+  )
+end)
+
 test("a side can still be removed", function()
   eq({ pair[1], "| ab   |  | x ", pair[3], pair[4] }, edited(pair, "2G15|x"))
   eq({ pair[1], "| ab   ", pair[3], pair[4] }, edited(pair, "2G8|d$"))

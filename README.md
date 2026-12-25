@@ -84,8 +84,8 @@ wider and taller.
 ## Adding rows
 
 While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross the
-new row. You then type in replace mode, so the sides of the frame stay where they
-are. Where nothing crosses the row, these keys work as always.
+new row, and `<CR>` takes the text after the cursor along. The sides of the frame move
+while you type and go back into place when you leave insert mode. Where nothing crosses the row, these keys work as always.
 
 ## Repairing
 

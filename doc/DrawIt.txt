@@ -88,9 +88,9 @@ the buffer. |CTRL-O| goes back.
 
 							*drawit-rows*
 o			Add a row below or above. If lines cross it, they are
-O			continued, and you type in |Virtual-Replace-mode| so
-			that they stay in place. Otherwise these work as
-			always.
+O			continued. Otherwise these work as always. Without
+			`auto_align` you type in |Virtual-Replace-mode|, so
+			that the lines stay in place.
 <CR> in Insert mode	The same for a row below. Text in the frame after the
 			cursor moves down.
 
