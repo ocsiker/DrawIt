@@ -1178,5 +1178,46 @@ test("jump by two letters if there are many boxes", function()
   c.close()
 end)
 
+test("connect boxes by letter", function()
+  local content = {
+    "+-----+  +-----+  +-----+",
+    "| abc |  | mid |  | def |",
+    "+-----+  +-----+  +-----+",
+  }
+  local c = child(content)
+  c.input("2G3|\\aa")
+  eq("| abc +->| mid |  | def |", c.lines()[2])
+  eq({ 2, 3 }, c.eval("[line('.'), virtcol('.')]"))
+  c.input("u\\la")
+  eq("| abc +--+ mid |  | def |", c.lines()[2])
+  -- around the box between them
+  c.input("u\\as")
+  eq({
+    content[1],
+    content[2],
+    "+--+--+  +-----+  +-----+",
+    "   |                 ^",
+    "   +-----------------+",
+  }, c.lines())
+  c.input("u\\a<Esc>")
+  eq(content, c.lines())
+  c.close()
+end)
+
+test("connect boxes that are not side by side", function()
+  local content = { "+-----+", "| abc |", "+-----+", "", "", "            +-----+", "            | def |", "            +-----+" }
+  local c = child(content)
+  c.input("2G3|\\aa")
+  eq(
+    { "+-----+", "| abc |", "+--+--+", "   |", "   |", "   |        +-----+", "   +------->| def |", "            +-----+" },
+    c.lines()
+  )
+  -- from outside of a box, choose both
+  local expected = c.lines()
+  c.input("u4G0\\aaa")
+  eq(expected, c.lines())
+  c.close()
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 vim.cmd.cquit({ count = failed > 0 and 1 or 0, bang = true })

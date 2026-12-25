@@ -32,6 +32,12 @@ local sections = {
     { "move the selection", "move" },
   },
   {
+    "In a box, connect it to another one",
+    { "arrow  %s", "arrow" },
+    { "line   %s", "line" },
+    { "arrow and line   %s", "arrow_other", "line_other" },
+  },
+  {
     "Change",
     { "box around the text at the cursor", "surround" },
     { "move the frame at the cursor", "move" },

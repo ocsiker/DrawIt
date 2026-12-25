@@ -211,6 +211,16 @@ local function is_visible(row, col, first, last)
   return vim.wo.wrap or col > view.leftcol and col <= view.leftcol + info.width - info.textoff
 end
 
+-- The closest first.
+local function sort_targets(targets)
+  table.sort(targets, function(a, b)
+    if a.distance ~= b.distance then
+      return a.distance < b.distance
+    end
+    return a.label[1] < b.label[1] or a.label[1] == b.label[1] and a.label[2] < b.label[2]
+  end)
+end
+
 -- The boxes and lines on the screen, except the one at the cursor, the closest to the cursor first.
 local function visible_targets(first, last)
   local canvas = Canvas.new()
@@ -232,12 +242,7 @@ local function visible_targets(first, last)
       end
     end
   end
-  table.sort(found, function(a, b)
-    if a.distance ~= b.distance then
-      return a.distance < b.distance
-    end
-    return a.label[1] < b.label[1] or a.label[1] == b.label[1] and a.label[2] < b.label[2]
-  end)
+  sort_targets(found)
   return found
 end
 
@@ -279,15 +284,9 @@ local function show(targets, typed, first, last)
   vim.cmd.redraw()
 end
 
----Shows a letter on every box and line on the screen, and moves the cursor to the
----one whose letter is typed. Any other key cancels.
----@return string? problem
-function M.pick()
-  local first, last = visible_rows()
-  local targets = assign_keys(visible_targets(first, last))
-  if #targets == 0 then
-    return "there is no other box or line on the screen"
-  end
+-- Shows the letters and waits for one. Returns nil if another key is typed.
+local function choose(targets, first, last)
+  targets = assign_keys(targets)
   api.nvim_set_hl(0, "DrawItLabelBox", { default = true, link = "IncSearch" })
   api.nvim_set_hl(0, "DrawItLabelLine", { default = true, link = "Substitute" })
 
@@ -315,10 +314,49 @@ function M.pick()
   if not ok then
     error(err, 0)
   end
+  return chosen
+end
+
+---Shows a letter on every box and line on the screen, and moves the cursor to the
+---one whose letter is typed. Any other key cancels.
+---@return string? problem
+function M.pick()
+  local first, last = visible_rows()
+  local targets = visible_targets(first, last)
+  if #targets == 0 then
+    return "there is no other box or line on the screen"
+  end
+  local chosen = choose(targets, first, last)
   if chosen then
     vim.cmd("normal! m'")
     Canvas.set_cursor(chosen.row, chosen.col)
   end
+end
+
+---Lets the user choose one of some boxes by letter.
+---@param boxes table[] as returned by boxes()
+---@return table? box nil if cancelled
+---@return string? problem
+function M.choose_box(boxes)
+  local first, last = visible_rows()
+  local row, col = Canvas.cursor()
+  local targets = {}
+  for _, box in ipairs(boxes) do
+    if is_visible(box.row0, box.col0, first, last) then
+      targets[#targets + 1] = {
+        kind = "box",
+        box = box,
+        label = { box.row0, box.col0 },
+        distance = math.abs((box.row0 + box.row1) / 2 - row) * 2 + math.abs((box.col0 + box.col1) / 2 - col),
+      }
+    end
+  end
+  if #targets == 0 then
+    return nil, "there is no other box on the screen"
+  end
+  sort_targets(targets)
+  local chosen = choose(targets, first, last)
+  return chosen and chosen.box
 end
 
 return M
