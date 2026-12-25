@@ -32,6 +32,14 @@ end
 by_char["╭"], by_char["╮"] = by_char["┌"], by_char["┐"]
 by_char["╰"], by_char["╯"] = by_char["└"], by_char["┘"]
 
+---The direction in which an arrowhead points.
+M.heads = {
+  [">"] = "right", ["▶"] = "right",
+  ["<"] = "left", ["◀"] = "left",
+  ["^"] = "up", ["▲"] = "up",
+  ["v"] = "down", ["▼"] = "down",
+}
+
 local NONE = { 0, 0, 0, 0 }
 
 ---@param char string?

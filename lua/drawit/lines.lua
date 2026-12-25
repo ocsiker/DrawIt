@@ -6,12 +6,7 @@ local glyphs = require("drawit.glyphs")
 
 local M = {}
 
-local heads = {
-  [">"] = "right", ["▶"] = "right",
-  ["<"] = "left", ["◀"] = "left",
-  ["^"] = "up", ["▲"] = "up",
-  ["v"] = "down", ["▼"] = "down",
-}
+local heads = glyphs.heads
 
 M.heads = heads
 
@@ -121,8 +116,8 @@ local function add(set, row, col)
   return true
 end
 
--- Erases cells, then redraws junctions without the lines that are gone.
-local function erase(canvas, cells, junctions)
+---Erases cells, then redraws junctions without the lines that are gone.
+function M.erase_cells(canvas, cells, junctions)
   for _, cell in pairs(cells) do
     canvas:set(cell[1], cell[2], " ")
   end
@@ -263,6 +258,24 @@ local function bridge(canvas, row, col)
   end
 end
 
+-- Whether a cell is the arrowhead of a line and touches the next line with its tip.
+local function touches(canvas, row, col, dir)
+  if heads[canvas:get(row, col)] ~= dir or not tail(canvas, row, col) then
+    return false
+  end
+  local r, c = neighbour(row, col, dir)
+  return r >= 1 and c >= 1 and M.is_line(canvas, r, c)
+end
+
+-- What makes the line behind an arrowhead longer.
+local function shaft(canvas, row, col)
+  local r, c = tail(canvas, row, col)
+  local dir = heads[canvas:get(row, col)]
+  local weight = glyphs.arms(canvas:get(r, c))[dirs[dir].index]
+  local arms = dirs[dir].row ~= 0 and { weight, 0, weight, 0 } or { 0, weight, 0, weight }
+  return glyphs.render(arms, is_ascii(canvas:get(r, c)) and "ascii" or "single")
+end
+
 ---What continues the lines that go from a row to the next one, by column.
 ---@param canvas drawit.Canvas
 ---@param row integer
@@ -271,7 +284,13 @@ function M.bridges(canvas, row)
   local found = {}
   if row >= 1 and row < vim.api.nvim_buf_line_count(0) then
     for col = 1, math.max(#canvas:row(row), #canvas:row(row + 1)) do
-      found[col] = bridge(canvas, row, col)
+      if touches(canvas, row, col, "down") then
+        found[col] = shaft(canvas, row, col)
+      elseif touches(canvas, row + 1, col, "up") then
+        found[col] = shaft(canvas, row + 1, col)
+      else
+        found[col] = bridge(canvas, row, col)
+      end
     end
   end
   return found
@@ -284,6 +303,15 @@ end
 ---@param count integer
 function M.insert_rows(canvas, row, count)
   local bridges = M.bridges(canvas, row)
+  -- Arrowheads stay at what they point to.
+  local moved = {}
+  for col, char in pairs(bridges) do
+    if touches(canvas, row, col, "down") then
+      moved[#moved + 1] = { row, row + count, col, canvas:get(row, col), char }
+    elseif touches(canvas, row + 1, col, "up") then
+      moved[#moved + 1] = { row + count + 1, row + 1, col, canvas:get(row + 1, col), char }
+    end
+  end
   canvas:commit()
   canvas.rows = {}
   vim.api.nvim_buf_set_lines(0, row, row, false, vim.fn["repeat"]({ "" }, count))
@@ -291,6 +319,10 @@ function M.insert_rows(canvas, row, count)
     for r = row + 1, row + count do
       canvas:set(r, col, char)
     end
+  end
+  for _, head in ipairs(moved) do
+    canvas:set(head[1], head[3], head[5])
+    canvas:set(head[2], head[3], head[4])
   end
 end
 
@@ -318,6 +350,21 @@ function M.blank_at(canvas, row, col)
   return glyphs.render({ 0, weight, 0, weight }, is_ascii(char) and "ascii" or "single")
 end
 
+---Where to insert blanks so that no arrowhead is separated from what it points to,
+---and what to insert.
+---@param canvas drawit.Canvas
+---@param row integer
+---@param col integer
+---@return integer col, string fill
+function M.seam(canvas, row, col)
+  if col > 1 and touches(canvas, row, col, "left") then
+    return col + 1, shaft(canvas, row, col)
+  elseif col > 1 and touches(canvas, row, col - 1, "right") then
+    return col - 1, shaft(canvas, row, col - 1)
+  end
+  return col, M.blank_at(canvas, row, col)
+end
+
 ---Inserts blanks before a column, continuing a line that crosses it.
 ---@param canvas drawit.Canvas
 ---@param row integer
@@ -328,7 +375,8 @@ function M.insert_cells(canvas, row, col, count)
   if col > #cells or count < 1 then
     return
   end
-  local fill = M.blank_at(canvas, row, col)
+  local fill
+  col, fill = M.seam(canvas, row, col)
   for _ = 1, count do
     table.insert(cells, col, fill)
   end
@@ -349,7 +397,7 @@ function M.erase(whole)
   end
 
   if is_loose(canvas:get(row, col)) then
-    erase(canvas, trace_loose(canvas, row, col))
+    M.erase_cells(canvas, trace_loose(canvas, row, col))
     Canvas.set_cursor(cursor_row, cursor_col)
     return
   elseif not has_arms(canvas, row, col) then
@@ -357,7 +405,7 @@ function M.erase(whole)
   end
   local run = loose_run(canvas, row, col)
   if run and in_slope(canvas, run) then
-    erase(canvas, trace_loose(canvas, row, col))
+    M.erase_cells(canvas, trace_loose(canvas, row, col))
     Canvas.set_cursor(cursor_row, cursor_col)
     return
   end
@@ -382,7 +430,7 @@ function M.erase(whole)
       end
     end
   end
-  erase(canvas, cells, junctions)
+  M.erase_cells(canvas, cells, junctions)
   Canvas.set_cursor(cursor_row, cursor_col)
 end
 
@@ -398,7 +446,7 @@ function M.erase_region(r)
       end
     end
   end
-  erase(canvas, cells)
+  M.erase_cells(canvas, cells)
 end
 
 return M

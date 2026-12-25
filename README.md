@@ -168,9 +168,22 @@ everything in it. `<CR>` puts it down, `<Esc>` puts it back.
                           └────┘
 ```
 
-What the frame passes over is kept; what it lands on is covered. Lines that lead
-to the frame are left behind. To take them along, or to move several frames,
-select everything first and then press `\m`.
+What the frame passes over is kept; what it lands on is covered.
+
+Lines that lead to the frame follow it, with their arrowheads and the text on them,
+and find a new way around other frames:
+
+```
++---+  1  N  +---+              +---+
+| a +------->| b |     \m3j     | a |
++---+        +---+              +-+-+
+                                  | 1      N +---+
+                                  +--------->| b |
+                                             +---+
+```
+
+If there is no way to the new place, a line stays where it was. Sloped lines
+always do. To move several frames, select them first and then press `\m`.
 
 ## Erasing
 

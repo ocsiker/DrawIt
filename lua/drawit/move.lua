@@ -4,6 +4,7 @@ local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
 local lines = require("drawit.lines")
 local notify = require("drawit.notify")
+local reroute = require("drawit.reroute")
 
 local api, fn = vim.api, vim.fn
 local M = {}
@@ -266,22 +267,48 @@ function M.interactive(region)
     return "there is no closed frame around the cursor, select what to move instead"
   end
 
+  local original = reroute.snapshot()
+  local links = reroute.take(r)
   local drag = M.lift(r, { opaque = not region, frame = not region })
   M.to(drag, r.row0, r.col0)
+  local plain = reroute.snapshot()
+  -- Draws the lines to where the block is now.
+  local function follow(final)
+    if #links == 0 then
+      return
+    end
+    plain = reroute.snapshot()
+    pcall(vim.cmd.undojoin)
+    if drag.row == r.row0 and drag.col == r.col0 then
+      reroute.restore(original)
+    else
+      local problem, row, col = reroute.put(links, drag.row - r.row0, drag.col - r.col0, final)
+      if final then
+        cursor_row, cursor_col = cursor_row + row, cursor_col + col
+      end
+      return problem
+    end
+  end
+  follow(false)
   Canvas.set_cursor(cursor_row, cursor_col)
   notify.state("move: hjkl, Enter = done, Esc = cancel")
 
   local count = ""
-  local cancelled = false
+  local cancelled, problem = false, nil
   while true do
     vim.cmd.redraw()
     local ok, key = pcall(fn.getcharstr)
     if not ok or key == "\27" or key == "\3" then
       M.cancel(drag)
+      reroute.restore(original)
       cancelled = true
       Canvas.set_cursor(cursor_row, cursor_col)
       break
     elseif key == "\r" then
+      pcall(vim.cmd.undojoin)
+      reroute.restore(plain)
+      problem = follow(true)
+      Canvas.set_cursor(cursor_row + drag.row - r.row0, cursor_col + drag.col - r.col0)
       break
     elseif key:match("^%d$") and not (key == "0" and count == "") then
       count = count .. key
@@ -291,13 +318,21 @@ function M.interactive(region)
         local n = math.min(tonumber(count) or 1, 1000)
         local row = math.max(1, drag.row + n * step.row)
         local col = math.max(1, drag.col + n * step.col)
+        pcall(vim.cmd.undojoin)
+        reroute.restore(plain)
         M.to(drag, row, col)
+        plain = reroute.snapshot()
+        -- Not while keys are waiting, so that a key that is held down is not slow.
+        if fn.getchar(1) == 0 then
+          follow(false)
+        end
         Canvas.set_cursor(cursor_row + row - r.row0, cursor_col + col - r.col0)
       end
       count = ""
     end
   end
   notify.state(cancelled and "move cancelled" or "moved")
+  return problem
 end
 
 return M

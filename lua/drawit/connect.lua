@@ -13,6 +13,10 @@ local M = {}
 -- What makes a way longer than it is. Rows count twice, because cells are about
 -- twice as high as they are wide.
 local TURN, LATE_TURN, CROSSING, BESIDE, OFF_CENTER, SIDEWAYS_FIRST = 6, 2, 15, 2, 1.25, 4
+-- For another place on the side than before, also if a line goes on in the box.
+local OTHER_DOOR, BROKEN = 4, 40
+-- For a corner that touches another line, where it looks joined to it.
+local TOUCHING = 8
 -- How far around the two boxes to look.
 local MARGIN = 8
 
@@ -68,14 +72,22 @@ end
 
 -- The cells on a box where a line can start in each direction, with the cost of
 -- not being in the middle. Corners and cells with a line already are left out.
-local function doors(canvas, box)
+-- With `old`, the door that was used before is best.
+local function doors(canvas, box, old)
   local result = {}
+  local other = 0
+  if old then
+    local arms = glyphs.arms(canvas:get(old.row, old.col))
+    other = arms[1] + arms[3] > 0 and arms[2] + arms[4] > 0 and BROKEN or OTHER_DOOR
+  end
   local function add(row, col, dir, off)
     local arms = glyphs.arms(canvas:get(row, col))
     local vertical, horizontal = arms[1] + arms[3] > 0, arms[2] + arms[4] > 0
     local sideways = dir == "left" or dir == "right"
-    if vertical == sideways and horizontal ~= sideways then
-      result[#result + 1] = { row = row, col = col, dir = dir, cost = off * OFF_CENTER }
+    if old and old.row == row and old.col == col and old.dir == dir then
+      result[#result + 1] = { row = row, col = col, dir = dir, cost = 0 }
+    elseif vertical == sideways and horizontal ~= sideways then
+      result[#result + 1] = { row = row, col = col, dir = dir, cost = off * OFF_CENTER + other }
     end
   end
   local middle_row, middle_col = (box.row0 + box.row1) / 2, (box.col0 + box.col1) / 2
@@ -90,9 +102,17 @@ local function doors(canvas, box)
   return result
 end
 
--- Finds the best way between two boxes. Returns the cells on it, from the side of
--- the first box to the side of the second one, and the direction it ends in.
-local function find_way(canvas, boxes, from, to)
+---Finds the best way between two boxes.
+---@param canvas drawit.Canvas
+---@param boxes table[] all boxes
+---@param from table one of the boxes
+---@param to table one of the boxes, or a single cell as a box, with the direction
+---  in which the line has to arrive there as `dir` if that matters
+---@param old? { from?: table, to?: table } the doors that were used before
+---@return integer[][]? cells from the side of the first box to the side of the second one
+---@return string? dir the direction it ends in
+function M.find_way(canvas, boxes, from, to, old)
+  old = old or {}
   local area = {
     row0 = math.max(1, math.min(from.row0, to.row0) - MARGIN),
     row1 = math.max(from.row1, to.row1) + MARGIN,
@@ -138,20 +158,34 @@ local function find_way(canvas, boxes, from, to)
     end
   end
 
+  local function is_joined(row, col, dir)
+    local d = dirs[dir]
+    return glyphs.arms(canvas:get(row + d.row, col + d.col))[dirs[d.opposite].index] > 0
+  end
+
   local function key(row, col, dir)
     return row .. ":" .. col .. ":" .. dir
   end
   -- Where the way can end, by the cell in front of the second box and the
   -- direction from there.
   local ends = {}
-  for _, door in ipairs(doors(canvas, to)) do
+  local targets
+  if to.row0 == to.row1 and to.col0 == to.col1 then
+    targets = {}
+    for _, dir in ipairs(order) do
+      if not to.dir or dirs[to.dir].opposite == dir then
+        targets[#targets + 1] = { row = to.row0, col = to.col0, dir = dir, cost = 0 }
+      end
+    end
+  end
+  for _, door in ipairs(targets or doors(canvas, to, old.to)) do
     local out = dirs[door.dir]
     ends[key(door.row + out.row, door.col + out.col, out.opposite)] = door
   end
 
   local queue, done = new_queue(), {}
   local apart = from.row1 < to.row0 or from.row0 > to.row1
-  for _, door in ipairs(doors(canvas, from)) do
+  for _, door in ipairs(doors(canvas, from, old.from)) do
     local d = dirs[door.dir]
     local row, col = door.row + d.row, door.col + d.col
     if kind(row, col, door.dir) == "free" then
@@ -187,6 +221,9 @@ local function find_way(canvas, boxes, from, to)
         local turns = dir ~= entry.dir
         if dir ~= dirs[entry.dir].opposite and not (turns and here == "crossing") then
           local cost = entry.cost + (turns and TURN or 0)
+          if turns and (is_joined(entry.row, entry.col, entry.dir) or is_joined(entry.row, entry.col, d.opposite)) then
+            cost = cost + TOUCHING
+          end
           local door = here == "free" and ends[key(entry.row, entry.col, dir)]
           if door then
             local late = turns and LATE_TURN or 0
@@ -284,7 +321,7 @@ function M.connect(state, opts)
     return nil
   end
 
-  local cells, dir = find_way(canvas, boxes, from, to)
+  local cells, dir = M.find_way(canvas, boxes, from, to)
   if not cells then
     return "there is no room for a line between these boxes"
   end
