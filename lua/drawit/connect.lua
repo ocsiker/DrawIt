@@ -5,6 +5,7 @@ local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
+local links = require("drawit.links")
 local shapes = require("drawit.shapes")
 
 local api = vim.api
@@ -272,18 +273,6 @@ local function facing(from, to)
   return r
 end
 
--- The smallest box around the cursor.
-local function box_at_cursor(boxes)
-  local row, col = Canvas.cursor()
-  local best
-  for _, box in ipairs(boxes) do
-    if inside(box, row, col) and (not best or contains(best, box)) then
-      best = box
-    end
-  end
-  return best
-end
-
 ---Draws a line from the box at the cursor to one that is chosen by letter. If the
 ---cursor is not in a box, the first one is chosen the same way.
 ---@param state drawit.State
@@ -292,7 +281,7 @@ end
 function M.connect(state, opts)
   local canvas = Canvas.new()
   local boxes = jump.boxes(canvas)
-  local from = box_at_cursor(boxes)
+  local from = links.box_at(boxes, Canvas.cursor())
   if not from then
     if #boxes < 2 then
       return "there are no two boxes to connect"

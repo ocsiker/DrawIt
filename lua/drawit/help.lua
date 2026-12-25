@@ -43,6 +43,8 @@ local sections = {
     { "move the frame at the cursor", "move" },
     { "erase the line at the cursor", "erase_line" },
     { "erase everything connected to it", "erase_figure" },
+    { "erase the box at the cursor, not its lines", "erase_box" },
+    { "erase only the sides of the box", "erase_frame" },
     { "erase mode on or off", "toggle_erase" },
     { "text at the ends and in the middle of a line", "label" },
     { "repair the drawing", "repair" },

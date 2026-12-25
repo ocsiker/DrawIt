@@ -191,6 +191,8 @@ always do. To move several frames, select them first and then press `\m`.
 | --- | --- |
 | `\x` | the line under the cursor, around corners, up to where it meets other lines |
 | `\X` | everything connected to it |
+| `\d` | the box at the cursor and what is in it; lines that lead to it stay |
+| `\D` | only the sides of the box; text and lines stay |
 | `\x` on a selection | all lines in the selection; text stays |
 | `<BS>` | toggles erase mode, where the drawing keys leave blanks |
 
@@ -198,6 +200,10 @@ always do. To move several frames, select them first and then press `\m`.
 ┌───┐   ┌───┐                   ┌───┐   ┌───┐
 │ a ├──>│ b │   \x on arrow →   │ a │   │ b │
 └───┘   └───┘                   └───┘   └───┘
+
+┌───┐   ┌───┐                   ┌───┐
+│ a ├──>│ b │   \d on b →       │ a ├──>
+└───┘   └───┘                   └───┘
 ```
 
 ## Line styles
@@ -259,6 +265,8 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>` + `<` `>` `^` `v` | put a fat arrowhead (`▶`, or `\|>` in ascii mode) |
 | `<localleader>x` | erase the line under the cursor |
 | `<localleader>X` | erase everything connected to it |
+| `<localleader>d` | erase the box at the cursor, but not the lines that lead to it |
+| `<localleader>D` | erase only the sides of the box |
 | `<BS>` | toggle erase mode |
 | `<localleader>a` `<localleader>l` | arrow or line from the box at the cursor to another one |
 | `<localleader>A` `<localleader>L` | same, sloped |

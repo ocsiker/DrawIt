@@ -5,6 +5,7 @@ local brush = require("drawit.brush")
 local config = require("drawit.config")
 local connect = require("drawit.connect")
 local draw = require("drawit.draw")
+local erase_box = require("drawit.erase_box")
 local jump = require("drawit.jump")
 local label = require("drawit.label")
 local lines = require("drawit.lines")
@@ -118,6 +119,26 @@ local actions = {
     desc = "Erase connected lines",
     run = function()
       local problem = lines.erase(true)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  erase_box = {
+    mode = "n",
+    desc = "Erase box",
+    run = function()
+      local problem = erase_box.erase(false)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  erase_frame = {
+    mode = "n",
+    desc = "Erase sides of box",
+    run = function()
+      local problem = erase_box.erase(true)
       if problem then
         notify.warn(problem)
       end

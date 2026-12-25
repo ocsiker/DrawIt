@@ -87,6 +87,12 @@ the buffer. |CTRL-O| goes back.
 			Ellipses and "_" are not recognized as lines here.
 <localleader>X		Erase everything connected to the line under the
 			cursor.
+<localleader>d		Erase the smallest box around the cursor with what is
+			in it. Lines that lead to it stay, and sides that it
+			shares with another box too. If the cursor is not in
+			a box, choose one by letter.
+<localleader>D		The same, but erase only the sides of the box and keep
+			what is in it.
 
 							*drawit-fill*
 <localleader>f		Ask for a character and fill the area around the cursor
@@ -242,7 +248,8 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  move_left move_right move_up move_down
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
-		  toggle_erase erase_line erase_figure surround move
+		  toggle_erase erase_line erase_figure erase_box
+		  erase_frame surround move
 		  label fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
 		  jump next_box prev_box next_line prev_line

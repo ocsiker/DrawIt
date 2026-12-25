@@ -10,6 +10,20 @@ function M.inside(box, row, col)
   return row >= box.row0 and row <= box.row1 and col >= box.col0 and col <= box.col1
 end
 
+---The smallest box around a cell.
+function M.box_at(boxes, row, col)
+  local best
+  for _, box in ipairs(boxes) do
+    if
+      M.inside(box, row, col)
+      and (not best or M.inside(best, box.row0, box.col0) and M.inside(best, box.row1, box.col1))
+    then
+      best = box
+    end
+  end
+  return best
+end
+
 function M.on_side(boxes, row, col)
   for _, box in ipairs(boxes) do
     if M.inside(box, row, col) and (row == box.row0 or row == box.row1 or col == box.col0 or col == box.col1) then
