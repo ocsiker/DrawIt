@@ -1402,20 +1402,6 @@ test("move, erase, edit and repair a condition", function()
   eq(stock, fresh({ "", stock[2], "| In stock?   |", stock[4] }, "3G3|\\j"))
 end)
 
-test("connect conditions", function()
-  local content = { "+-----+", "| Bat |", "+-----+", "", "", stock[2] .. "   +---+", stock[3] .. "   | b |", stock[4] .. "   +---+" }
-  local function result(rows)
-    return vim.list_extend(vim.deepcopy(rows), { content[7], content[8] })
-  end
-  -- An arrow can point at the mark, a line moves it aside.
-  eq(result({ "+-----+", "| Bat |", "+--+--+", "   |", "   v", content[6] }), fresh(content, "2G3|\\aa"))
-  eq(
-    result({ "+-----+", "| Bat |", "+--+--+", "   |", "   |", "+--+-[?]----+   +---+" }),
-    fresh(content, "2G3|\\la")
-  )
-  eq("| In stock? +-->| b |", fresh(vim.list_slice(content, 6), "2G3|\\aa")[2])
-end)
-
 test("the mark of a condition moves aside for a line and comes back", function()
   local drawn = { "      |", "+-[?]-+-----+", stock[3], stock[4] }
   eq(drawn, fresh(stock, "1G7|J"))
@@ -1677,6 +1663,33 @@ test("connect boxes by letter", function()
   c.input("u\\a<Esc>")
   eq(content, c.lines())
   c.close()
+end)
+
+test("connect conditions", function()
+  local content = {
+    "+-----+",
+    "| Bat |",
+    "+-----+",
+    "",
+    "",
+    "+----[?]----+   +---+",
+    "| In stock? |   | b |",
+    "+-----------+   +---+",
+  }
+  -- An arrow can point at the mark, a line moves it aside.
+  for input, expected in pairs({
+    ["2G3|\\aa"] = { [3] = "+--+--+", [5] = "   v", [6] = content[6] },
+    ["2G3|\\la"] = { [3] = "+--+--+", [5] = "   |", [6] = "+--+-[?]----+   +---+" },
+    ["7G3|\\as"] = { [6] = content[6], [7] = "| In stock? +-->| b |" },
+  }) do
+    local c = child(content)
+    c.input(input)
+    local result = c.lines()
+    c.close()
+    for row, line in pairs(expected) do
+      eq(line, result[row])
+    end
+  end
 end)
 
 test("connect boxes with a title", function()
