@@ -89,9 +89,10 @@ are. Where nothing crosses the row, these keys work as always.
 
 ## Repairing
 
-Typing in insert mode pushes the sides of a frame to the right. When you leave insert
-mode, DrawIt puts them back in their columns, or widens the drawing if the text needs
-the room. Set `auto_align = false` to turn this off.
+Editing text in a frame pushes or pulls its sides. DrawIt puts them back in their
+columns, or widens the drawing if the text needs the room: when you leave insert mode,
+and right after commands such as `x`, `dw`, `p` or `:s`. `C` and `d$` in a frame keep
+its side, and `<CR>` moves the text after the cursor to a new row in the frame. Set `auto_align = false` to turn this off.
 
 For a drawing that is already damaged, put the cursor on it and press `\j`:
 

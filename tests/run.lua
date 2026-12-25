@@ -640,6 +640,59 @@ end)
 
 local pair = { "+------+  +---+", "| ab   |  | x |", "| cd   |  | y |", "+------+  +---+" }
 
+-- Edits in normal mode; the event does not fire by itself without a screen.
+local function edited(content, ...)
+  start(content, "ascii")
+  for _, input in ipairs({ ... }) do
+    keys(input)
+    vim.api.nvim_exec_autocmds("TextChanged", { buffer = 0 })
+  end
+  local result = lines()
+  drawit.stop()
+  return result
+end
+
+test("edits in normal mode do not move sides", function()
+  local rest = { pair[3], pair[4] }
+  local function row(text)
+    return { pair[1], text, unpack(rest) }
+  end
+  eq(row("| b    |  | x |"), edited(pair, "2G3|x"))
+  eq(row("|      |  | x |"), edited(pair, "2G3|dw"))
+  eq(row("|      |  | x |"), edited(pair, "2G3|d$"))
+  eq(row("| new  |  | x |"), edited(pair, "2G3|Cnew<Esc>"))
+  eq(row("| abab |  | x |"), edited(pair, "2G3|yiwP"))
+  eq({ pair[1], "| b    |  | x |", "| d    |  | y |", pair[4] }, edited(pair, "2G3|<C-v>jd"))
+end)
+
+test("an edit in normal mode widens every frame that needs it", function()
+  eq(
+    { "+---------+  +------+", "| abababa |  | xxxx |", "| cd      |  | y    |", "+---------+  +------+" },
+    edited(pair, ":2s/ab/abababa/ | 2s/x/xxxx/<CR>")
+  )
+end)
+
+test("undo and redo are left alone", function()
+  eq(pair, edited(pair, "2G3|x", "u"))
+  eq({ pair[1], "| b    |  | x |", pair[3], pair[4] }, edited(pair, "2G3|x", "u", "<C-r>"))
+end)
+
+test("a side can still be removed", function()
+  eq({ pair[1], "| ab   |  | x ", pair[3], pair[4] }, edited(pair, "2G15|x"))
+  eq({ pair[1], "| ab   ", pair[3], pair[4] }, edited(pair, "2G8|d$"))
+end)
+
+test("drawing is not taken for an edit", function()
+  eq({ "+--+", "|  |", "+--+", "xx" }, edited({ "", "", "", "xx" }, "3L2J3H2K", "4G", "4G"))
+end)
+
+test("enter in a frame moves the text after the cursor down", function()
+  eq(
+    { "+------+  +---+", "| a    |  | x |", "| zb   |  |   |", "| cd   |  | y |", "+------+  +---+" },
+    edited(pair, "2G3|a<CR>z<Esc>")
+  )
+end)
+
 test("typing does not push sides away", function()
   eq(
     { "+------+  +---+", "| abcd |  | x |", "| cd   |  | y |", "+------+  +---+" },

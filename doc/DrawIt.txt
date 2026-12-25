@@ -91,8 +91,8 @@ o			Add a row below or above. If lines cross it, they are
 O			continued, and you type in |Virtual-Replace-mode| so
 			that they stay in place. Otherwise these work as
 			always.
-<CR> in Insert mode	The same for a row below, if there is no text after
-			the cursor to move down.
+<CR> in Insert mode	The same for a row below. Text in the frame after the
+			cursor moves down.
 
 							*drawit-repair*
 <localleader>j		Repair the drawing at the cursor: put sides that are
@@ -101,8 +101,10 @@ O			continued, and you type in |Virtual-Replace-mode| so
 			"||" that is joined to nothing. Characters next to
 			text are kept.
 
-When you leave Insert mode, sides that typing has pushed away are put back in
-their columns, or the drawing is widened. See `auto_align` in
+When you leave Insert mode, and after a command that changes text such as |x|,
+|p| or |:s|, sides that have moved are put back in their columns, or the
+drawing is widened. |C| and d$ in a frame keep its side. To remove a side, use
+|x| on it or |drawit-erase|. See `auto_align` in
 |drawit-options|.
 
 							*drawit-canvas*
@@ -185,7 +187,7 @@ insert_mode	When true, the arrow keys also draw in Insert mode.
 
 connectors	"elbow" (default) or "direct", see |drawit-connectors|.
 
-auto_align	Whether to put lines back in their columns after typing.
+auto_align	Whether to put lines back in their columns after edits.
 		Default: true.
 
 mouse		Whether to map the mouse. Default: true.
