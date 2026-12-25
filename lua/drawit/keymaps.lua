@@ -7,8 +7,8 @@ local connect = require("drawit.connect")
 local draw = require("drawit.draw")
 local endpoint = require("drawit.endpoint")
 local erase_box = require("drawit.erase_box")
-local foreign_key = require("drawit.foreign_key")
 local jump = require("drawit.jump")
+local key_mark = require("drawit.key_mark")
 local label = require("drawit.label")
 local lines = require("drawit.lines")
 local move = require("drawit.move")
@@ -167,16 +167,6 @@ local actions = {
       end
     end,
   },
-  foreign_key = {
-    mode = "n",
-    desc = "Toggle foreign key",
-    run = function()
-      local problem = foreign_key.toggle()
-      if problem then
-        notify.warn(problem)
-      end
-    end,
-  },
   move = {
     mode = { "n", "x" },
     desc = "Move frame",
@@ -292,6 +282,19 @@ local actions = {
   },
   ellipse = { mode = "x", desc = "Ellipse", run = visual(shapes.ellipse) },
 }
+
+for name, mark in pairs({ foreign = "FK", primary = "PK" }) do
+  actions[name .. "_key"] = {
+    mode = "n",
+    desc = "Toggle " .. name .. " key",
+    run = function()
+      local problem = key_mark.toggle(mark)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  }
+end
 
 for _, kind in ipairs({ "box", "line" }) do
   for name, sign in pairs({ next = 1, prev = -1 }) do

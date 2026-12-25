@@ -209,10 +209,11 @@ too tight gets wider and taller.
 A box with one or more lines across it is one box for the other keys. The cells of
 a table with more than one column are boxes of their own.
 
-							*drawit-foreign-key*
+							*drawit-keys*
 <localleader>k		Mark the row at the cursor as a foreign key: put "FK"
 			after its text, or remove it if it is there. The box
 			gets wider if it has to. Not for the title.
+<localleader>K		The same for a primary key, "PK". A row can have both.
 
 							*drawit-move*
 <localleader>m		Move the frame around the cursor with everything in
@@ -284,7 +285,7 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
 		  toggle_erase erase_line erase_figure erase_box
 		  erase_frame surround titled_box move move_end
-		  foreign_key
+		  foreign_key primary_key
 		  label fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
 		  jump next_box prev_box next_line prev_line

@@ -81,6 +81,7 @@ M.defaults = {
     label = "<localleader>t", -- text on a line
     move_end = "<localleader>e", -- where a line starts or ends on its box
     foreign_key = "<localleader>k", -- "FK" after the text of a row in a box
+    primary_key = "<localleader>K", -- "PK"
     help = "<localleader>?",
     jump = "<localleader><localleader>",
     next_box = "]]",

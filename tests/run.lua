@@ -1368,6 +1368,12 @@ test("mark a row as a foreign key", function()
   eq({ 5, 5 }, { vim.fn.line("."), vim.fn.virtcol(".") })
   -- Where there is room, nothing gets wider.
   eq("| id FK   |", on(order, "4G3|\\k", "ascii")[4])
+  eq("| id PK   |", on(order, "4G3|\\K", "ascii")[4])
+  eq("| id PK FK |", on(order, "4G3|\\k\\K", "ascii")[4])
+  eq("| id FK    |", on(order, "4G3|\\K\\k\\K", "ascii")[4])
+  eq("| id       |", on(order, "4G3|\\K\\k\\K\\k", "ascii")[4])
+  -- A word that ends with "FK" is not a mark.
+  eq("| a_FK FK |", on({ "+------+", "| a_FK |", "+------+" }, "2G3|\\k", "ascii")[2])
   eq("| user_id    |", on(marked, "5G5|\\k", "ascii")[5])
   eq("│ mã_người FK │", on({ "┌──────────┐", "│ mã_người │", "└──────────┘" }, "2G3|\\k")[2])
   -- Not the title, lines, blank rows, or outside of a box.
