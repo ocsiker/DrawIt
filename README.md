@@ -209,6 +209,8 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>c` | add blank lines below; lines and frames that cross them are continued |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
 | `<localleader>r{reg}` | same, but blanks replace what is below them |
+| `]]` `[[` | go to the next or previous box; takes a count |
+| `]l` `[l` | go to the next or previous line between boxes; takes a count |
 | `<localleader>?` | list all keys |
 | `<localleader>q` | stop |
 

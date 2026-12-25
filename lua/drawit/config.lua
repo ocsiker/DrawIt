@@ -77,6 +77,10 @@ M.defaults = {
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
     help = "<localleader>?",
+    next_box = "]]",
+    prev_box = "[[",
+    next_line = "]l",
+    prev_line = "[l",
 
     -- normal and visual mode
     erase_line = "<localleader>x",

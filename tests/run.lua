@@ -285,6 +285,64 @@ test("the option connectors", function()
   eq(false, (pcall(drawit.setup, { connectors = "round" })))
 end)
 
+-- Where the cursor is after each of the inputs, as screen cells.
+local function stops(content, mode, ...)
+  start(content, mode)
+  local found = {}
+  for _, input in ipairs({ ... }) do
+    keys(input)
+    found[#found + 1] = vim.fn.line(".") .. ":" .. vim.fn.virtcol(".")
+  end
+  eq(content, lines())
+  return found
+end
+
+test("jump to boxes", function()
+  local content = {
+    "note - a | b",
+    "+-------+    +---+",
+    "| câu c |--->|   |",
+    "+-------+    +---+",
+    "",
+    "+---+---+",
+    "| a | b |",
+    "+---+---+",
+  }
+  eq(
+    { "3:3", "3:15", "7:3", "7:7", "3:3", "7:7", "7:3", "3:3" },
+    stops(content, "ascii", "]]", "]]", "]]", "]]", "]]", "[[", "[[", "2[[")
+  )
+  keys("<C-o>")
+  eq(7, vim.fn.line("."))
+end)
+
+test("jump to a box in a box", function()
+  local content = {
+    "┌─────────┐",
+    "│ ┌───┐   │",
+    "│ │ a │ b │",
+    "│ └───┘   │",
+    "└─────────┘",
+  }
+  eq({ "3:5", "3:9", "3:5" }, stops(content, "single", "]]", "]]", "]]"))
+end)
+
+test("jump to lines", function()
+  local content = {
+    "+---+    +---+",
+    "| a |--->| b |  - item",
+    "+---+    +---+",
+    "  |     \\",
+    "  +-->   \\",
+    "          v",
+  }
+  eq({ "2:6", "4:3", "4:9", "2:6", "4:9" }, stops(content, "ascii", "]l", "]l", "]l", "]l", "[l"))
+end)
+
+test("jump without anything to jump to", function()
+  eq({ "1:1", "1:1" }, stops({ "a - b | c" }, "ascii", "]]", "]l"))
+end)
+
 test("help lists the configured keys", function()
   drawit.setup({ keymaps = { fill = false, box = "gb" } })
   start({ "a" })
