@@ -34,7 +34,40 @@ return {
 1. Press `<leader>uo` to start.
 2. Draw a line with `H` `J` `K` `L` or the arrow keys. `10L` draws 10 cells.
 3. Draw a box: press `<C-v>`, select an area, then press `\b`.
-4. Press `<leader>uo` again to stop.
+4. Put a box around text you already have: move onto it and press `\s`.
+5. Erase a line: move onto it and press `\x`.
+6. Press `<leader>uo` again to stop.
+
+## Boxes around text
+
+`\s` finds the text at the cursor, up to the next line, gap or blank row, and
+adds rows and blanks where the box needs room:
+
+```
+                          ┌────────────┐
+web server                │ web server │
+nginx           \s  →     │ nginx      │
+                          └────────────┘
+```
+
+Select something first to choose what goes in the box, such as one word of a
+sentence. If making room would tear a drawing apart, nothing changes and you get
+a message.
+
+## Erasing
+
+| Key | Erases |
+| --- | --- |
+| `\x` | the line under the cursor, around corners, up to where it meets other lines |
+| `\X` | everything connected to it |
+| `\x` on a selection | all lines in the selection; text stays |
+| `<BS>` | toggles erase mode, where the drawing keys leave blanks |
+
+```
+┌───┐   ┌───┐                   ┌───┐   ┌───┐
+│ a ├──>│ b │   \x on arrow →   │ a │   │ b │
+└───┘   └───┘                   └───┘   └───┘
+```
 
 ## Line styles
 
@@ -91,7 +124,10 @@ when you stop. `<localleader>` is `\` in LazyVim and in Neovim's defaults.
 | `<S-arrows>` | move without drawing |
 | `<` `>` `^` `v` | put an arrowhead |
 | `<localleader>` + `<` `>` `^` `v` | put a fat arrowhead (`▶`, or `\|>` in ascii mode) |
-| `<BS>` | toggle erasing |
+| `<localleader>x` | erase the line under the cursor |
+| `<localleader>X` | erase everything connected to it |
+| `<BS>` | toggle erase mode |
+| `<localleader>s` | box around the text at the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
 | `<localleader>c` | add blank lines below |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
@@ -102,6 +138,8 @@ Select with `<C-v>` or by dragging the mouse, then:
 
 | Key | Action |
 | --- | --- |
+| `<localleader>s` | box around the selected text |
+| `<localleader>x` | erase the selected lines, keep text |
 | `<localleader>b` | box |
 | `<localleader>l` | line |
 | `<localleader>a` | arrow, pointing at the cursor |
@@ -164,8 +202,8 @@ To show the state in lualine (`vim.g.DrawItState` still works too):
 - Boxes and straight lines join the lines they meet instead of overwriting them.
 - Fill replaces only the character under the cursor, so text inside the area
   is kept, and it refuses to fill an area that is not closed.
-- There is no `\s` (pad with blanks), `:Canvas` or gVim menu. Drawing works past
-  the end of a line without padding.
+- `\s` draws a box around text instead of padding with blanks, and `:Canvas` and
+  the gVim menu are gone. Drawing works past the end of a line without padding.
 
 ## Tests
 

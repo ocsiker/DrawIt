@@ -12,6 +12,8 @@ local dirs = {
   left = { index = 4, row = 0, col = -1, opposite = "right" },
 }
 
+M.dirs = dirs
+
 local diagonals = {
   up_left = { row = -1, col = -1, slope = "down_right" },
   up_right = { row = -1, col = 1, slope = "down_left" },

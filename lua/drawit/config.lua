@@ -53,11 +53,16 @@ M.defaults = {
     fat_arrow_up = "<localleader>^",
     fat_arrow_down = "<localleader>v",
     toggle_erase = "<BS>",
+    erase_figure = "<localleader>X",
     fill = "<localleader>f",
     canvas = "<localleader>c",
     put_brush = "<localleader>p",
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
+
+    -- normal and visual mode
+    erase_line = "<localleader>x",
+    surround = "<localleader>s",
 
     -- visual mode
     box = "<localleader>b",

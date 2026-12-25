@@ -4,7 +4,9 @@ local Canvas = require("drawit.canvas")
 local brush = require("drawit.brush")
 local config = require("drawit.config")
 local draw = require("drawit.draw")
+local lines = require("drawit.lines")
 local shapes = require("drawit.shapes")
+local surround = require("drawit.surround")
 
 local fn = vim.fn
 local M = {}
@@ -22,15 +24,36 @@ local function read_key(prompt)
   end
 end
 
--- Ends visual mode and runs a shape between the two ends of the selection.
+-- Ends visual mode and returns the two ends of the selection.
+---@return drawit.Region
+local function take_selection()
+  local row0, col0 = Canvas.cell(fn.getpos("v"))
+  local row1, col1 = Canvas.cursor()
+  vim.cmd.normal({ "\27", bang = true })
+  return { row0 = row0, col0 = col0, row1 = row1, col1 = col1 }
+end
+
+-- Runs a shape between the two ends of the selection.
 local function visual(shape)
   return function(state)
-    local row0, col0 = Canvas.cell(fn.getpos("v"))
-    local row1, col1 = Canvas.cursor()
-    vim.cmd.normal({ "\27", bang = true })
-    shape({ row0 = row0, col0 = col0, row1 = row1, col1 = col1 }, state)
-    Canvas.set_cursor(row1, col1)
+    local region = take_selection()
+    shape(region, state)
+    Canvas.set_cursor(region.row1, region.col1)
   end
+end
+
+-- The selected cells, or nil in normal mode. Lines are taken whole unless the
+-- selection is a block or within one line.
+local function selected_cells()
+  local mode = fn.mode()
+  if mode == "n" then
+    return nil
+  end
+  local region = take_selection()
+  if mode == "V" or mode == "v" and region.row0 ~= region.row1 then
+    region.col0, region.col1 = 1, math.huge
+  end
+  return region
 end
 
 local function put(opaque)
@@ -42,13 +65,48 @@ local function put(opaque)
   end
 end
 
----@type table<string, { mode: string, desc: string, run: fun(state: drawit.State), insert?: boolean }>
+---@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean }>
 local actions = {
   toggle_erase = {
     mode = "n",
     desc = "Toggle erase",
     run = function()
       require("drawit").toggle_erase()
+    end,
+  },
+  erase_line = {
+    mode = { "n", "x" },
+    desc = "Erase line",
+    run = function()
+      local region = selected_cells()
+      if region then
+        lines.erase_region(region)
+        return
+      end
+      local problem = lines.erase(false)
+      if problem then
+        warn(problem)
+      end
+    end,
+  },
+  erase_figure = {
+    mode = "n",
+    desc = "Erase connected lines",
+    run = function()
+      local problem = lines.erase(true)
+      if problem then
+        warn(problem)
+      end
+    end,
+  },
+  surround = {
+    mode = { "n", "x" },
+    desc = "Box around text",
+    run = function(state)
+      local problem = surround.surround(selected_cells(), state)
+      if problem then
+        warn(problem)
+      end
     end,
   },
   fill = {
@@ -188,7 +246,9 @@ function M.set(buf, state)
       action.run(state)
     end
     for _, lhs in ipairs(type(keys) == "table" and keys or { keys or nil }) do
-      map(action.mode, lhs, run, action.desc)
+      for _, mode in ipairs(type(action.mode) == "table" and action.mode or { action.mode }) do
+        map(mode, lhs, run, action.desc)
+      end
       if options.insert_mode and action.insert and lhs:match("^<.+>$") and not lhs:lower():find("leader>") then
         map("i", lhs, run, action.desc)
       end
