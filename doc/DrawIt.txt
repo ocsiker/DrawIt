@@ -49,12 +49,15 @@ anywhere.
 These work in Normal mode. Those marked with # take a count.
 
     H J K L, arrow keys	  #  draw left, down, up, right
-    Q E A D		  #  draw up-left, up-right, down-left, down-right
     <S-arrow keys>	  #  move without drawing
     < > ^ v		     put an arrowhead and move on
     <localleader> < > ^ v    put a fat arrowhead
     <localleader>?	     list all keys
     <localleader>q	     stop
+
+Drawing diagonally has no keys by default. To have some, set `draw_up_left`,
+`draw_up_right`, `draw_down_left` and `draw_down_right` in `keymaps`, see
+|drawit-options|.
 
 Drawing up from the first line and down from the last line adds lines. Lines
 join the lines they meet.

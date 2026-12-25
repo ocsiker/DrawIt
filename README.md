@@ -241,7 +241,6 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | Key | Action |
 | --- | --- |
 | `H` `J` `K` `L` or arrows | draw; takes a count, so `10L` draws 10 cells |
-| `Q` `E` `A` `D` | draw diagonally: up-left, up-right, down-left, down-right |
 | `<S-arrows>` | move without drawing |
 | `<` `>` `^` `v` | put an arrowhead |
 | `<localleader>` + `<` `>` `^` `v` | put a fat arrowhead (`▶`, or `\|>` in ascii mode) |
@@ -264,6 +263,20 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `]l` `[l` | go to the next or previous line between boxes; takes a count |
 | `<localleader>?` | list all keys |
 | `<localleader>q` | stop |
+
+Drawing diagonally has no keys by default, so that `E`, `A` and `D` do what they
+always do. To draw with them, choose keys yourself:
+
+```lua
+opts = {
+  keymaps = {
+    draw_up_left = "Q",
+    draw_up_right = "E",
+    draw_down_left = "A",
+    draw_down_right = "D",
+  },
+}
+```
 
 Select with `<C-v>` or by dragging the mouse, then:
 
