@@ -63,6 +63,7 @@ M.defaults = {
     -- normal and visual mode
     erase_line = "<localleader>x",
     surround = "<localleader>s",
+    move = "<localleader>m",
 
     -- visual mode
     box = "<localleader>b",
