@@ -1,139 +1,19 @@
 -- Text on a line between two boxes: at both ends, such as "1" and "N" for a
 -- relation in a database, and in the middle.
 local Canvas = require("drawit.canvas")
-local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
+local links = require("drawit.links")
 local notify = require("drawit.notify")
 local widen = require("drawit.widen")
 
 local api, fn = vim.api, vim.fn
+local inside, trace = links.inside, links.trace
 local M = {}
-
-local function inside(box, row, col)
-  return row >= box.row0 and row <= box.row1 and col >= box.col0 and col <= box.col1
-end
-
-local function on_side(boxes, row, col)
-  for _, box in ipairs(boxes) do
-    if inside(box, row, col) and (row == box.row0 or row == box.row1 or col == box.col0 or col == box.col1) then
-      return box
-    end
-  end
-end
 
 local function is_text(canvas, row, col)
   return canvas:get(row, col) ~= " " and not lines.is_line(canvas, row, col)
-end
-
--- following a line ------------------------------------------------------------
-
--- Follows a line from a cell until it ends or reaches a box. Where lines cross,
--- it goes straight on. Returns the cells after the first one, and the box.
-local function follow(canvas, boxes, row, col, dir)
-  local cells, seen = {}, { [row .. ":" .. col] = true }
-  while true do
-    local found = lines.connections(canvas, row, col)
-    if #cells > 0 and not found[dir] then
-      local turn
-      for name in pairs(found) do
-        if name ~= dirs[dir].opposite then
-          if turn then
-            -- It ends on another line.
-            return cells
-          end
-          turn = name
-        end
-      end
-      if not turn then
-        return cells, on_side(boxes, row + dirs[dir].row, col + dirs[dir].col)
-      end
-      dir = turn
-    end
-    row, col = row + dirs[dir].row, col + dirs[dir].col
-    local box = on_side(boxes, row, col)
-    if box or seen[row .. ":" .. col] then
-      return cells, box
-    end
-    seen[row .. ":" .. col] = true
-    cells[#cells + 1] = { row, col, dir = dir }
-    if found[dir] == "head" then
-      return cells, on_side(boxes, row + dirs[dir].row, col + dirs[dir].col)
-    end
-  end
-end
-
--- The line at a cell. The first cell is where an arrow comes from, or else the
--- left or upper end.
----@return { cells: integer[][], from: table?, to: table? }?
-local function trace(canvas, boxes, row, col)
-  local head = lines.heads[canvas:get(row, col)]
-  if head and lines.is_line(canvas, row, col) then
-    local back = dirs[dirs[head].opposite]
-    row, col = row + back.row, col + back.col
-  end
-  if on_side(boxes, row, col) then
-    -- An arrow that is only a head, or a side of a box.
-    if not head then
-      return nil
-    end
-    local d = dirs[head]
-    row, col = row + d.row, col + d.col
-    return {
-      cells = { { row, col } },
-      from = on_side(boxes, row - d.row, col - d.col),
-      to = on_side(boxes, row + d.row, col + d.col),
-    }
-  end
-
-  local found = lines.connections(canvas, row, col)
-  local first, second
-  for _, name in ipairs({ "left", "up", "right", "down" }) do
-    if found[name] then
-      if not first then
-        first = name
-      elseif not second and (name == dirs[first].opposite or not found[dirs[first].opposite]) then
-        second = name
-      end
-    end
-  end
-  if not first then
-    return nil
-  end
-  local ahead, to = follow(canvas, boxes, row, col, first)
-  local behind, from = {}, nil
-  if second then
-    behind, from = follow(canvas, boxes, row, col, second)
-  else
-    local d = dirs[dirs[first].opposite]
-    from = on_side(boxes, row + d.row, col + d.col)
-  end
-
-  local cells = {}
-  for i = #behind, 1, -1 do
-    cells[#cells + 1] = { behind[i][1], behind[i][2] }
-  end
-  cells[#cells + 1] = { row, col }
-  for _, cell in ipairs(ahead) do
-    cells[#cells + 1] = { cell[1], cell[2] }
-  end
-
-  local a, b = cells[1], cells[#cells]
-  local head_a = lines.heads[canvas:get(a[1], a[2])] ~= nil
-  local head_b = lines.heads[canvas:get(b[1], b[2])] ~= nil
-  local backwards = head_a and not head_b
-  if head_a == head_b then
-    backwards = b[2] < a[2] or b[2] == a[2] and b[1] < a[1]
-  end
-  if backwards then
-    local reversed = {}
-    for i = #cells, 1, -1 do
-      reversed[#reversed + 1] = cells[i]
-    end
-    cells, from, to = reversed, to, from
-  end
-  return { cells = cells, from = from, to = to }
 end
 
 -- The straight parts of a line, without the corners between them.
@@ -166,9 +46,39 @@ end
 
 -- text that is there already --------------------------------------------------
 
--- Finds the text along a line. Returns the cells it covers and its words by place.
-local function existing(canvas, boxes, line)
+---Finds the text along a line, by place: which cells it covers and what it says.
+---@param line { cells: integer[][] }
+---@return table<"from"|"middle"|"to", { row: integer, first: integer, last: integer, text: string }>
+function M.existing(canvas, boxes, line)
   local anchor = line.cells[1]
+  local own = {}
+  for _, cell in ipairs(line.cells) do
+    own[cell[1] .. ":" .. cell[2]] = true
+  end
+  -- Text goes above a level line or to the right of an upright one if there is room.
+  -- So what is between two lines is on the lower or the left one.
+  local function is_other_line(row, col)
+    if own[row .. ":" .. col] or not lines.is_line(canvas, row, col) then
+      return false
+    end
+    for _, box in ipairs(boxes) do
+      if inside(box, row, col) then
+        return false
+      end
+    end
+    return true
+  end
+  local function is_on_next(part, row, first, last)
+    if not part.level then
+      return last < part.col0 and is_other_line(row, first - 2)
+    end
+    for col = first, last do
+      if row > part.row0 and is_other_line(row + 1, col) then
+        return true
+      end
+    end
+    return false
+  end
   -- Text in a box belongs to the box, unless the line is in there too.
   local function is_label(row, col)
     if row < 1 or col < 1 or not is_text(canvas, row, col) then
@@ -203,7 +113,7 @@ local function existing(canvas, boxes, line)
             local id = cell[1] .. ":" .. first
             -- Longer text next to the line is not written on it.
             local fits = not part.level or first >= part.col0 - 1 and last <= part.col1 + 1
-            if fits and not seen[id] then
+            if fits and not seen[id] and not is_on_next(part, cell[1], first, last) then
               seen[id] = true
               found[#found + 1] = { row = cell[1], first = first, last = last, level = part.level }
             end
@@ -341,6 +251,10 @@ local function find_place(canvas, part, text, place, ideal)
   local width = width_of(text)
   local best, least
   local function try(row, col, first, last, cost)
+    if canvas:get(row, col - 1) == "v" or canvas:get(row, col + width) == "v" then
+      -- An arrowhead would look like a letter of the text.
+      return
+    end
     if (not best or cost < least) and is_free(canvas, row, first, last) then
       best, least = { row = row, col = col, text = text }, cost
     end
@@ -406,8 +320,8 @@ local function goes_forward(line, part, texts, single)
   return at_start == (texts.from ~= nil)
 end
 
--- Tries to write all texts, making room where needed.
-local function write_all(cell, words, mode)
+-- Tries to write all texts, making room where needed unless `fixed` is set.
+local function write_all(cell, words, mode, fixed)
   local rows_added = false
   -- Making room moves things, so start over after that.
   for _ = 1, 8 do
@@ -426,7 +340,9 @@ local function write_all(cell, words, mode)
       if short <= 0 and next(texts) then
         failed = write(canvas, part, texts, goes_forward(line, part, texts, #parts == 1))
       end
-      if short > 0 or failed then
+      if fixed and (short > 0 or failed) then
+        return false
+      elseif short > 0 or failed then
         -- What is written so far is not kept.
         local clean = Canvas.new()
         if short > 0 then
@@ -455,31 +371,64 @@ local function write_all(cell, words, mode)
   return false
 end
 
+-- Runs a function that changes the text, and undoes its changes if it fails.
+local function attempt(run)
+  local before = api.nvim_buf_get_lines(0, 0, -1, false)
+  local row, col = Canvas.cursor()
+  if run() then
+    return true
+  end
+  api.nvim_buf_set_lines(0, 0, -1, false, before)
+  Canvas.set_cursor(row, col)
+  return false
+end
+
 ---Puts texts on the line at a cell and removes those that were there.
 ---@param cell integer[]
 ---@param words { from?: string, middle?: string, to?: string }
 ---@param mode drawit.Mode
 ---@return string? problem in which case nothing has changed
 function M.set(cell, words, mode)
-  local before = api.nvim_buf_get_lines(0, 0, -1, false)
-  local canvas = Canvas.new()
-  local row, col = Canvas.cursor()
-  local boxes = jump.boxes(canvas)
-  local line = trace(canvas, boxes, cell[1], cell[2])
-  if line then
-    for _, text in pairs(existing(canvas, boxes, line)) do
+  local done = attempt(function()
+    local canvas = Canvas.new()
+    local boxes = jump.boxes(canvas)
+    local line = trace(canvas, boxes, cell[1], cell[2])
+    if not line then
+      return false
+    end
+    for _, text in pairs(M.existing(canvas, boxes, line)) do
       for c = text.first, text.last do
         canvas:set(text.row, c, " ")
       end
     end
     canvas:commit()
-    if not next(words) or write_all(cell, words, mode) then
-      return nil
-    end
+    return not next(words) or write_all(cell, words, mode)
+  end)
+  return not done and "there is no room for this text on the line" or nil
+end
+
+---Puts texts on a line that has none.
+---@param cell integer[] a cell on the line
+---@param start integer[] the end of the line where `words.from` goes
+---@param words { from?: string, middle?: string, to?: string }
+---@param mode drawit.Mode
+---@param fixed boolean whether nothing may be moved to make room
+---@return boolean done if not, nothing has changed
+function M.add(cell, start, words, mode, fixed)
+  local canvas = Canvas.new()
+  local line = trace(canvas, jump.boxes(canvas), cell[1], cell[2])
+  if not line then
+    return false
   end
-  api.nvim_buf_set_lines(0, 0, -1, false, before)
-  Canvas.set_cursor(row, col)
-  return "there is no room for this text on the line"
+  local function distance(to)
+    return math.abs(to[1] - start[1]) + math.abs(to[2] - start[2])
+  end
+  if distance(line.cells[#line.cells]) < distance(line.cells[1]) then
+    words = { from = words.to, middle = words.middle, to = words.from }
+  end
+  return attempt(function()
+    return write_all(cell, words, mode, fixed)
+  end)
 end
 
 -- asking ------------------------------------------------------------------------
@@ -542,7 +491,7 @@ function M.edit(state)
     return "text can only be put on a line with straight parts"
   end
 
-  local words = existing(canvas, boxes, line)
+  local words = M.existing(canvas, boxes, line)
   local default = ""
   if next(words) then
     local function text(place)

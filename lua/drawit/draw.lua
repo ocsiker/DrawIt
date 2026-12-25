@@ -30,7 +30,8 @@ local function add_arm(canvas, row, col, dir, mode)
   for _, d in pairs(dirs) do
     local neighbour = glyphs.arms(canvas:get(row + d.row, col + d.col))
     pointing[d.index] = neighbour[dirs[d.opposite].index]
-    if pointing[d.index] > 0 then
+    local head = glyphs.heads[canvas:get(row + d.row, col + d.col)]
+    if pointing[d.index] > 0 or head and dirs[head] == d then
       arms[d.index] = own[d.index]
     end
   end

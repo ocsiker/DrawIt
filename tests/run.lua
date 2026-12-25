@@ -1005,11 +1005,72 @@ test("a move is one undo step", function()
   eq(frame, lines())
 end)
 
-test("a moved frame lets go of the lines that lead to it", function()
+test("lines follow a moved frame", function()
+  local pair = { "+---+    +---+", "| a +--->| b |", "+---+    +---+" }
   eq(
-    { "      ┌───┐", "     ───> │ b │", "      └───┘", "┌───┐", "│ a │", "└───┘" },
-    on({ "┌───┐ ┌───┐", "│ a ├───> │ b │", "└───┘ └───┘" }, "2G3|\\m3j<CR>")
+    { "         +---+", "  +----->| b |", "  |      +---+", "+-+-+", "| a |", "+---+" },
+    on(pair, "2G3|\\m3j<CR>", "ascii")
   )
+  eq({ "+---+       +---+", "| a +------>| b |", "+---+       +---+" }, on(pair, "2G12|\\m3l<CR>", "ascii"))
+  -- Back at its place, or cancelled, everything is as it was.
+  eq(pair, vim.list_slice(on(pair, "2G12|\\m3l3h<CR>", "ascii"), 1, 3))
+  eq(pair, on(pair, "2G12|\\m3l2j<Esc>", "ascii"))
+end)
+
+test("moving a frame and its lines is one undo step", function()
+  local pair = { "+---+    +---+", "| a +--->| b |", "+---+    +---+" }
+  start(pair)
+  vim.cmd("let &undolevels = &undolevels")
+  keys("2G12|\\m3l3j<CR>")
+  assert(not vim.deep_equal(pair, lines()))
+  keys("u")
+  eq(pair, lines())
+end)
+
+test("lines of a moved frame keep their text", function()
+  eq({
+    "+------+",
+    "| User |",
+    "+---+--+",
+    "    | 1",
+    "    |",
+    "    |    has     N +-------+",
+    "    +------------->| Order |",
+    "                   +-------+",
+  }, on({
+    "+------+ 1  has  N +-------+",
+    "| User +---------->| Order |",
+    "+------+           +-------+",
+  }, "2G22|\\m5j<CR>", "ascii"))
+end)
+
+test("a branch follows, the rest of the line stays", function()
+  local tree = {
+    "    +---+",
+    "    | a |",
+    "    +-+-+",
+    "      |",
+    "  +---+---+",
+    "  |       |",
+    "  v       v",
+    "+---+   +---+",
+    "| b |   | c |",
+    "+---+   +---+",
+  }
+  local result = on(tree, "9G11|\\m4l<CR>", "ascii")
+  eq({ "  +---+-------+", "  |           |", "  v           v", "+---+       +---+" }, vim.list_slice(result, 5, 8))
+end)
+
+test("only the crossed line stays where a line is taken away", function()
+  eq(
+    { "      │", "      │    ┌───┐", "   ┌──┼───>│ b │", "┌──┴┐ │    └───┘", "│ a │ │", "└───┘ │" },
+    on({ "      │", "┌───┐ │    ┌───┐", "│ a ├─┼───>│ b │", "└───┘ │    └───┘", "      │", "      │" }, "3G3|\\m2j<CR>")
+  )
+end)
+
+test("a new row does not take an arrowhead from its frame", function()
+  local tall = { " |", " v", "+-+", "|a|", "+-+" }
+  eq({ " |", " |", " v", "+-+", "|a|", "+-+" }, on(tall, "2Go<Esc>", "ascii"))
 end)
 
 test("a frame that shares a side leaves it behind", function()
@@ -1184,6 +1245,22 @@ test("mouse: drag selects a block", function()
   eq("\22", c.mode())
   c.input("\\b")
   eq({ " +---+", " |   |", " +---+", "" }, c.lines())
+  c.close()
+end)
+
+test("typed keys: lines follow while a frame moves, and one undo brings it back", function()
+  local pair = { "+---+    +---+", "| a +--->| b |", "+---+    +---+" }
+  local c = child(pair)
+  c.input("2G12|")
+  c.input("\\m")
+  c.input("2j")
+  c.input("1j")
+  local moved = { "+---+", "| a |", "+-+-+", "  |      +---+", "  +----->| b |", "         +---+" }
+  eq({ "+---+", "| a |", "+-+-+" }, vim.list_slice(c.lines(), 1, 3))
+  c.input("<CR>")
+  eq(moved, c.lines())
+  c.input("u")
+  eq(pair, c.lines())
   c.close()
 end)
 

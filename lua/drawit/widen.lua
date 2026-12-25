@@ -184,14 +184,14 @@ function M.insert(canvas, places, count, skip)
   local cells = {}
   for row, col in pairs(places) do
     if not (skip and skip[row]) then
-      cells[row] = lines.blank_at(canvas, row, col)
+      cells[row] = { lines.seam(canvas, row, col) }
     end
   end
   for row, fill in pairs(cells) do
     local line = canvas:row(row)
     if places[row] <= #line then
       for _ = 1, count do
-        table.insert(line, places[row], fill)
+        table.insert(line, fill[1], fill[2])
       end
       canvas.dirty[row] = true
     end

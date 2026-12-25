@@ -176,8 +176,12 @@ too tight gets wider and taller.
 
 							*drawit-move*
 <localleader>m		Move the frame around the cursor with everything in
-			it. Lines that lead to it are left behind.
-{Visual}<localleader>m	Move the selection. Blanks in it are transparent.
+			it. Lines that lead to it follow, with their arrowheads
+			and text (see |drawit-label|), and go around other
+			boxes. Sloped lines are left behind, and those for
+			which there is no way.
+{Visual}<localleader>m	Move the selection. Blanks in it are transparent. Lines
+			from boxes in it to others follow.
 
 Then use:
     [count]h j k l	move; H J K L and the arrow keys work too
