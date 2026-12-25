@@ -7,6 +7,7 @@ local jump = require("drawit.jump")
 local lines = require("drawit.lines")
 local links = require("drawit.links")
 local notify = require("drawit.notify")
+local prompt = require("drawit.prompt")
 local widen = require("drawit.widen")
 
 local api, fn = vim.api, vim.fn
@@ -524,7 +525,7 @@ function M.edit(state)
     default = ("%s | %s | %s"):format(text("from"), text("middle"), text("to"))
   end
   local buf, tick = api.nvim_get_current_buf(), api.nvim_buf_get_changedtick(0)
-  vim.ui.input({
+  prompt.input({
     prompt = ("%s to %s (start | middle | end): "):format(M.name_of(canvas, line.from), M.name_of(canvas, line.to)),
     default = default,
   }, function(input)
