@@ -54,6 +54,25 @@ Select something first to choose what goes in the box, such as one word of a
 sentence. If making room would tear a drawing apart, nothing changes and you get
 a message.
 
+## Moving a frame
+
+Put the cursor inside a frame or on its border and press `\m`. Then `h` `j` `k` `l`
+(or `H` `J` `K` `L`, or the arrow keys, all with a count) move the frame and
+everything in it. `<CR>` puts it down, `<Esc>` puts it back.
+
+```
+┌────┐ text                      text
+│ hi │ stays     \m3J →          stays
+└────┘ here                      here
+                          ┌────┐
+                          │ hi │
+                          └────┘
+```
+
+What the frame passes over is kept; what it lands on is covered. Lines that lead
+to the frame are left behind. To take them along, or to move several frames,
+select everything first and then press `\m`.
+
 ## Erasing
 
 | Key | Erases |
@@ -128,6 +147,7 @@ when you stop. `<localleader>` is `\` in LazyVim and in Neovim's defaults.
 | `<localleader>X` | erase everything connected to it |
 | `<BS>` | toggle erase mode |
 | `<localleader>s` | box around the text at the cursor |
+| `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
 | `<localleader>c` | add blank lines below |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
@@ -139,6 +159,7 @@ Select with `<C-v>` or by dragging the mouse, then:
 | Key | Action |
 | --- | --- |
 | `<localleader>s` | box around the selected text |
+| `<localleader>m` | move the selection |
 | `<localleader>x` | erase the selected lines, keep text |
 | `<localleader>b` | box |
 | `<localleader>l` | line |

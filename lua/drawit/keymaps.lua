@@ -5,6 +5,7 @@ local brush = require("drawit.brush")
 local config = require("drawit.config")
 local draw = require("drawit.draw")
 local lines = require("drawit.lines")
+local move = require("drawit.move")
 local shapes = require("drawit.shapes")
 local surround = require("drawit.surround")
 
@@ -104,6 +105,16 @@ local actions = {
     desc = "Box around text",
     run = function(state)
       local problem = surround.surround(selected_cells(), state)
+      if problem then
+        warn(problem)
+      end
+    end,
+  },
+  move = {
+    mode = { "n", "x" },
+    desc = "Move frame",
+    run = function()
+      local problem = move.interactive(selected_cells())
       if problem then
         warn(problem)
       end

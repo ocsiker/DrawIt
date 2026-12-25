@@ -376,6 +376,71 @@ test("a new box can be erased again", function()
   eq({ "", "  hello", "" }, on({ "hello" }, "\\sk\\x"))
 end)
 
+-- moving frames --------------------------------------------------------------
+
+local frame = { "┌────┐ giữ", "│ chữ│ yên", "└────┘ đây" }
+
+test("move the frame around the cursor", function()
+  eq(
+    { "       giữ", "       yên", "       đây", " ┌────┐", " │ chữ│", " └────┘" },
+    on(frame, "2G3|\\m3Jl<CR>")
+  )
+  eq({ 5, 4 }, { vim.fn.line("."), vim.fn.virtcol(".") })
+end)
+
+test("move from the border, with arrow keys", function()
+  eq({ "", " ┌─┐", " │a│", " └─┘" }, on({ "┌─┐", "│a│", "└─┘" }, "\\m<Down><Right><CR>"))
+  drawit.stop()
+  eq({ "", " +-+", " |a|", " +-+" }, on({ "+-+", "|a|", "+-+" }, "\\mjl<CR>", "ascii"))
+end)
+
+test("what a frame passes over stays", function()
+  eq({ "         ┌─┐", "     text│a│", "         └─┘" }, on({ "┌─┐", "│a│  text", "└─┘" }, "\\m9l<CR>"))
+end)
+
+test("cancel a move", function()
+  eq(frame, on(frame, "2G3|\\m9J5l<Esc>"))
+  eq({ 2, 3 }, { vim.fn.line("."), vim.fn.virtcol(".") })
+end)
+
+test("a move is one undo step", function()
+  start(frame, "single")
+  vim.cmd("let &undolevels = &undolevels")
+  keys("2G3|\\m5J5lkh<CR>")
+  assert(not vim.deep_equal(frame, lines()))
+  keys("u")
+  eq(frame, lines())
+end)
+
+test("a moved frame lets go of the lines that lead to it", function()
+  eq(
+    { "      ┌───┐", "     ───> │ b │", "      └───┘", "┌───┐", "│ a │", "└───┘" },
+    on({ "┌───┐ ┌───┐", "│ a ├───> │ b │", "└───┘ └───┘" }, "2G3|\\m3j<CR>")
+  )
+end)
+
+test("a frame that shares a side leaves it behind", function()
+  eq(
+    { "    ┌───┐", "    │ b │", "    └───┘", "┌───┐", "│ a │", "└───┘" },
+    on({ "┌───┬───┐", "│ a │ b │", "└───┴───┘" }, "2G3|\\m3j<CR>")
+  )
+end)
+
+test("the inner of two frames moves", function()
+  eq(
+    { "┌──────┐", "│  ┌─┐ │", "│  │a│ │", "│  └─┘ │", "└──────┘" },
+    on({ "┌──────┐", "│ ┌─┐  │", "│ │a│  │", "│ └─┘  │", "└──────┘" }, "3G4|\\ml<CR>")
+  )
+end)
+
+test("move a selection with its connections", function()
+  eq({ "", " ┌─┐  ┌─┐", " │a├─>│b│", " └─┘  └─┘" }, on({ "┌─┐  ┌─┐", "│a├─>│b│", "└─┘  └─┘" }, "V2j\\mjl<CR>"))
+end)
+
+test("no frame to move", function()
+  eq({ "┌──", "│ a", "└──" }, on({ "┌──", "│ a", "└──" }, "2G3|\\m"))
+end)
+
 -- brushes --------------------------------------------------------------------
 
 test("put and replace", function()

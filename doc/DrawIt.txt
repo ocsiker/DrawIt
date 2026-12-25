@@ -99,6 +99,18 @@ mouse, then use:
 Rows and blanks are added if the box needs room. If that would tear a drawing
 apart, nothing changes.
 
+							*drawit-move*
+<localleader>m		Move the frame around the cursor with everything in
+			it. Lines that lead to it are left behind.
+{Visual}<localleader>m	Move the selection. Blanks in it are transparent.
+
+Then use:
+    [count]h j k l	move; H J K L and the arrow keys work too
+    <CR>		put it down
+    <Esc>		put it back where it was
+
+What the frame passes over is kept, what it lands on is covered.
+
 ==============================================================================
 4. BRUSHES AND THE MOUSE				*drawit-brush*
 
@@ -143,7 +155,8 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  move_left move_right move_up move_down
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
-		  toggle_erase erase_line erase_figure surround fill canvas put_brush replace_brush stop
+		  toggle_erase erase_line erase_figure surround move
+		  fill canvas put_brush replace_brush stop
 		  box line arrow ellipse
 
 Example: >lua
