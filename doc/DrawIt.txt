@@ -75,6 +75,17 @@ join the lines they meet.
 			same character as the one under the cursor. A blank
 			area must be closed on all sides.
 
+							*drawit-rows*
+o			Add a row below or above. If lines cross it, they are
+O			continued, and you type in |Virtual-Replace-mode| so
+			that they stay in place. Otherwise these work as
+			always.
+<CR> in Insert mode	The same for a row below, if there is no text after
+			the cursor to move down.
+
+<localleader>j		Close the gaps in vertical lines on the row of the
+			cursor and the empty cells above and below it.
+
 							*drawit-canvas*
 [count]<localleader>c	Add [count] blank lines below the cursor. Without
 			[count], ask how many. Lines and frames that cross
@@ -97,8 +108,8 @@ mouse, then use:
 			blanks.
 {Visual}<localleader>s	Draw a box around the selected text.
 
-Rows and blanks are added if the box needs room. If that would tear a drawing
-apart, nothing changes.
+Rows and blanks are added if the box needs room. A frame around the text that is
+too tight gets wider and taller.
 
 							*drawit-move*
 <localleader>m		Move the frame around the cursor with everything in
@@ -140,6 +151,9 @@ setup() is not required. The defaults are in lua/drawit/config.lua.
 
 mode		"ascii" (default), "single" or "double".
 
+toggle_key	A key that starts and stops DrawIt in any buffer. With
+		snacks.nvim, which-key shows the state. Default: false.
+
 insert_mode	When true, the arrow keys also draw in Insert mode.
 		Default: false.
 
@@ -157,7 +171,8 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
 		  toggle_erase erase_line erase_figure surround move
-		  fill canvas put_brush replace_brush stop
+		  fill canvas repair open_below open_above enter
+		  put_brush replace_brush stop
 		  box line arrow ellipse
 
 Example: >lua

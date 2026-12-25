@@ -7,6 +7,11 @@ M.defaults = {
   ---@type drawit.Mode
   mode = "ascii",
 
+  -- A key that starts and stops DrawIt, in every buffer, such as "<leader>uo".
+  -- With snacks.nvim (LazyVim), which-key shows whether DrawIt is on.
+  ---@type string|false
+  toggle_key = false,
+
   -- Also make the draw_* and move_* keys that are not printable characters
   -- (arrows, <S-Up>, ...) work in insert mode.
   insert_mode = false,
@@ -56,6 +61,9 @@ M.defaults = {
     erase_figure = "<localleader>X",
     fill = "<localleader>f",
     canvas = "<localleader>c",
+    repair = "<localleader>j",
+    open_below = "o",
+    open_above = "O",
     put_brush = "<localleader>p",
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
@@ -64,6 +72,9 @@ M.defaults = {
     erase_line = "<localleader>x",
     surround = "<localleader>s",
     move = "<localleader>m",
+
+    -- insert mode
+    enter = "<CR>",
 
     -- visual mode
     box = "<localleader>b",

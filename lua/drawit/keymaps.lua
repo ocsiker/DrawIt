@@ -6,15 +6,13 @@ local config = require("drawit.config")
 local draw = require("drawit.draw")
 local lines = require("drawit.lines")
 local move = require("drawit.move")
+local notify = require("drawit.notify")
+local rows = require("drawit.rows")
 local shapes = require("drawit.shapes")
 local surround = require("drawit.surround")
 
 local fn = vim.fn
 local M = {}
-
-local function warn(message)
-  vim.notify("DrawIt: " .. message, vim.log.levels.WARN)
-end
 
 local function read_key(prompt)
   vim.api.nvim_echo({ { prompt } }, false, {})
@@ -66,7 +64,7 @@ local function put(opaque)
   end
 end
 
----@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean }>
+---@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean, opts?: table }>
 local actions = {
   toggle_erase = {
     mode = "n",
@@ -86,7 +84,7 @@ local actions = {
       end
       local problem = lines.erase(false)
       if problem then
-        warn(problem)
+        notify.warn(problem)
       end
     end,
   },
@@ -96,7 +94,7 @@ local actions = {
     run = function()
       local problem = lines.erase(true)
       if problem then
-        warn(problem)
+        notify.warn(problem)
       end
     end,
   },
@@ -106,7 +104,7 @@ local actions = {
     run = function(state)
       local problem = surround.surround(selected_cells(), state)
       if problem then
-        warn(problem)
+        notify.warn(problem)
       end
     end,
   },
@@ -116,7 +114,7 @@ local actions = {
     run = function()
       local problem = move.interactive(selected_cells())
       if problem then
-        warn(problem)
+        notify.warn(problem)
       end
     end,
   },
@@ -128,9 +126,9 @@ local actions = {
       if not char then
         return
       elseif fn.strdisplaywidth(char) ~= 1 then
-        warn("can only fill with a single-width character")
+        notify.warn("can only fill with a single-width character")
       elseif not shapes.fill(char) then
-        warn("the area around the cursor is not closed")
+        notify.warn("the area around the cursor is not closed")
       end
     end,
   },
@@ -147,6 +145,31 @@ local actions = {
       canvas:commit()
     end,
   },
+  repair = {
+    mode = "n",
+    desc = "Close gaps in lines",
+    run = function()
+      local problem = lines.repair()
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  open_below = {
+    mode = "n",
+    desc = "Open row below",
+    run = function()
+      rows.open(false)
+    end,
+  },
+  open_above = {
+    mode = "n",
+    desc = "Open row above",
+    run = function()
+      rows.open(true)
+    end,
+  },
+  enter = { mode = "i", desc = "New row", run = rows.enter, opts = { expr = true, replace_keycodes = false } },
   put_brush = { mode = "n", desc = "Put register, blanks transparent", run = put(false) },
   replace_brush = { mode = "n", desc = "Put register, blanks opaque", run = put(true) },
   stop = {
@@ -255,11 +278,11 @@ function M.set(buf, state)
   for name, keys in pairs(options.keymaps or {}) do
     local action = actions[name]
     local function run()
-      action.run(state)
+      return action.run(state)
     end
     for _, lhs in ipairs(type(keys) == "table" and keys or { keys or nil }) do
       for _, mode in ipairs(type(action.mode) == "table" and action.mode or { action.mode }) do
-        map(mode, lhs, run, action.desc)
+        map(mode, lhs, run, action.desc, action.opts)
       end
       if options.insert_mode and action.insert and lhs:match("^<.+>$") and not lhs:lower():find("leader>") then
         map("i", lhs, run, action.desc)
