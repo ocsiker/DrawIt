@@ -12,6 +12,7 @@ local M = {}
 ---@field mode_autocmd integer
 ---@field align fun() puts lines back in their columns after an edit
 ---@field settle fun() takes the text as it is, without aligning anything
+---@field connected? { cell: integer[], tick: integer } the line drawn last between two boxes
 ---@field drag? drawit.Drag
 ---@field virtualedit? string the value found when drawing started
 ---@field window? { win: integer, virtualedit: string }

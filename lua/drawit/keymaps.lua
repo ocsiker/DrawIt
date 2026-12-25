@@ -6,6 +6,7 @@ local config = require("drawit.config")
 local connect = require("drawit.connect")
 local draw = require("drawit.draw")
 local jump = require("drawit.jump")
+local label = require("drawit.label")
 local lines = require("drawit.lines")
 local move = require("drawit.move")
 local notify = require("drawit.notify")
@@ -208,6 +209,16 @@ local actions = {
   arrow = connector("Arrow", { arrow = true }),
   line_other = connector("Line, other style", { arrow = false, other = true }),
   arrow_other = connector("Arrow, other style", { arrow = true, other = true }),
+  label = {
+    mode = "n",
+    desc = "Text on a line",
+    run = function(state)
+      local problem = label.edit(state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
   jump = {
     mode = { "n", "x" },
     desc = "Jump to a box or line",
