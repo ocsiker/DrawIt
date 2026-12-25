@@ -234,6 +234,148 @@ test("fill", function()
   eq("", lines()[5])
 end)
 
+-- erasing lines --------------------------------------------------------------
+
+local function on(content, input, mode)
+  start(content, mode or "single")
+  keys(input)
+  return lines()
+end
+
+local joined = { "┌───┐   ┌───┐", "│ a ├──>│ b │", "└───┘   └───┘" }
+
+test("erase the line between two boxes", function()
+  local expected = { "┌───┐   ┌───┐", "│ a │   │ b │", "└───┘   └───┘" }
+  eq(expected, on(joined, "2G7|\\x"))
+  drawit.stop()
+  eq(expected, on(joined, "2G8|\\x"))
+end)
+
+test("erase a line at a junction and at a crossing", function()
+  eq({ "  │", "  │", "  │" }, on({ "  │", "  ├──", "  │" }, "2G5|\\x"))
+  drawit.stop()
+  eq({ "  │", "  ├──", "  │" }, on({ "  │", "──┼──", "  │" }, "2G1|\\x"))
+  drawit.stop()
+  eq({ "  │", "──┼──", "  │" }, on({ "  │", "──┼──", "  │" }, "2G3|\\x"))
+end)
+
+test("erase follows corners and keeps text", function()
+  eq({ "", "  a-b", "" }, on({ "┌─────┐", "│ a-b │", "└─────┘" }, "\\x"))
+  drawit.stop()
+  eq({ "", "  a-b", "" }, on({ "+-----+", "| a-b |", "+-----+" }, "\\x", "ascii"))
+end)
+
+test("erase ascii junctions", function()
+  eq({ "+--+", "|  |", "+--+" }, on({ "+--+", "|  +-->", "+--+" }, "2G6|\\x", "ascii"))
+end)
+
+test("erase everything connected", function()
+  eq({ "        ┌───┐", "  a     │ b │", "        └───┘" }, on(joined, "\\X"))
+end)
+
+test("erase sloped lines and ellipses", function()
+  local box = { "┌─┐", "│ │", "└─┘" }
+  for _, content in ipairs({
+    { "__", "  \\___", "      \\__>" },
+    { "|", " \\", "  |", "  v" },
+    { "  ***", "**   **", "  ***" },
+    { "──", "  ╲──", "     ╲─" },
+  }) do
+    for _, cell in ipairs({ "1G$", "2G$" }) do
+      local all = vim.list_extend(vim.deepcopy(content), vim.list_extend({ "" }, box))
+      local result = on(all, cell .. "\\x")
+      eq("", table.concat(vim.list_slice(result, 1, #content)))
+      eq(box, vim.list_slice(result, #content + 2))
+      drawit.stop()
+    end
+  end
+end)
+
+test("erase drawn ellipses and arrows of any size", function()
+  for _, size in ipairs({ "12l4j", "20l6j", "7l2j", "30l3j" }) do
+    for _, shape in ipairs({ "e", "a", "l" }) do
+      for _, mode in ipairs({ "ascii", "single", "double" }) do
+        start({ "", "", "", "", "", "", "" }, mode)
+        keys("gg0<C-v>" .. size .. "\\" .. shape)
+        local row = 1
+        local col = lines()[1]:find("%S")
+        vim.fn.cursor(row, col)
+        keys("\\x")
+        eq("", table.concat(lines()))
+        drawit.stop()
+      end
+    end
+  end
+end)
+
+test("erase lines in a selection", function()
+  eq({ "", "  --flag a|b", "" }, on({ "┌───────────────┐", "│ --flag a|b ──>│", "└───────────────┘" }, "V2j\\x"))
+  drawit.stop()
+  eq({ "--", "  c" }, on({ "-----", "  c" }, "3|<C-v>4l\\x", "ascii"))
+end)
+
+test("erase is one undo step and needs a line", function()
+  start({ "abc ──" }, "single")
+  vim.cmd("let &undolevels = &undolevels")
+  keys("5|\\x")
+  eq({ "abc" }, lines())
+  keys("u")
+  eq({ "abc ──" }, lines())
+  keys("0\\x")
+  eq({ "abc ──" }, lines())
+end)
+
+-- boxes around text ----------------------------------------------------------
+
+test("surround text at the margin", function()
+  eq({ "┌─────────────┐", "│ hello world │", "└─────────────┘" }, on({ "hello world" }, "\\s"))
+end)
+
+test("surround a paragraph between others", function()
+  eq(
+    { "# title", "┌─────────┐", "│ one two │", "│ three   │", "└─────────┘", "end" },
+    on({ "# title", "", "one two", "three", "", "end" }, "4G\\s")
+  )
+end)
+
+test("surround only the text at the cursor", function()
+  eq({ "       ┌─────┐", " left  │ mid │  right", "       └─────┘" }, on({ "", " left    mid    right", "" }, "2G11|\\s"))
+end)
+
+test("surround a selected word makes room", function()
+  eq({ "    ┌─────┐", "foo │ bar │ baz", "    └─────┘" }, on({ "foo bar baz" }, "5|<C-v>2l\\s"))
+end)
+
+test("surround selected lines", function()
+  eq({ "+------+", "| a    |", "|      |", "| bcde |", "+------+" }, on({ "a", "", "bcde" }, "V2j\\s", "ascii"))
+end)
+
+test("surround text with wide characters", function()
+  eq({ "┌────────────┐", "│ Tiếng 漢字 │", "└────────────┘" }, on({ "Tiếng 漢字" }, "\\s"))
+end)
+
+test("surround text that a line leads to", function()
+  eq({ "     ┌─────┐", "───> │ end │", "     └─────┘" }, on({ "───>   end" }, "8|\\s"))
+  drawit.stop()
+  eq({ "┌───────┐", "│ begin │ ──┐", "└───────┘   │" }, on({ "begin   ──┐", "          │" }, "\\s"))
+end)
+
+test("surround keeps vertical lines whole when it adds rows", function()
+  eq(
+    { "├──────┤", "│┌────┐│", "││ ab ││", "│└────┘│", "└──────┘" },
+    on({ "├──────┤", "│  ab  │", "└──────┘" }, "2G4|\\s")
+  )
+end)
+
+test("surround refuses to tear a drawing", function()
+  local content = { "┌────┐", "│ ab │", "└────┘" }
+  eq(content, on(content, "2G3|\\s"))
+end)
+
+test("a new box can be erased again", function()
+  eq({ "", "  hello", "" }, on({ "hello" }, "\\sk\\x"))
+end)
+
 -- brushes --------------------------------------------------------------------
 
 test("put and replace", function()

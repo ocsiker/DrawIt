@@ -61,6 +61,14 @@ join the lines they meet.
 							*drawit-erase*
 <BS>			Toggle erasing. The drawing keys then leave blanks.
 
+<localleader>x		Erase the line under the cursor, following corners, up
+			to its ends or the places where it meets other lines.
+			Also works on sloped lines and ellipses.
+{Visual}<localleader>x	Erase all lines in the selection and keep the text.
+			Ellipses and "_" are not recognized as lines here.
+<localleader>X		Erase everything connected to the line under the
+			cursor.
+
 							*drawit-fill*
 <localleader>f		Ask for a character and fill the area around the cursor
 			with it. The area is every connected cell with the
@@ -81,6 +89,15 @@ mouse, then use:
     <localleader>l	line
     <localleader>a	arrow, pointing at the cursor
     <localleader>e	ellipse
+
+							*drawit-surround*
+<localleader>s		Draw a box around the text at the cursor. The text
+			ends at lines, blank rows and gaps of two or more
+			blanks.
+{Visual}<localleader>s	Draw a box around the selected text.
+
+Rows and blanks are added if the box needs room. If that would tear a drawing
+apart, nothing changes.
 
 ==============================================================================
 4. BRUSHES AND THE MOUSE				*drawit-brush*
@@ -126,7 +143,7 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  move_left move_right move_up move_down
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
-		  toggle_erase fill canvas put_brush replace_brush stop
+		  toggle_erase erase_line erase_figure surround fill canvas put_brush replace_brush stop
 		  box line arrow ellipse
 
 Example: >lua
