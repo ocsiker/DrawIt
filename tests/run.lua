@@ -677,6 +677,62 @@ test("undo and redo are left alone", function()
   eq({ pair[1], "| b    |  | x |", pair[3], pair[4] }, edited(pair, "2G3|x", "u", "<C-r>"))
 end)
 
+test("only the box that is edited gets wider", function()
+  -- on top of each other
+  eq(
+    { "+-------+", "| xxabc |", "+-------+", "+-----+", "| def |", "+-----+" },
+    edited({ "+-----+", "| abc |", "+-----+", "+-----+", "| def |", "+-----+" }, "2G3|ixx<Esc>")
+  )
+  -- joined by a line, from both sides
+  local joined_boxes = { "+-----+", "| abc |", "+--+--+", "   |", "   v", "+-----+", "| def |", "+-----+" }
+  eq(
+    { "+-------+", "| xxabc |", "+--+----+", "   |", "   v", "+-----+", "| def |", "+-----+" },
+    edited(joined_boxes, "2G3|ixx<Esc>")
+  )
+  eq(
+    { "+-----+", "| abc |", "+--+--+", "   |", "   v", "+-------+", "| xxdef |", "+-------+" },
+    edited(joined_boxes, "7G3|ixx<Esc>")
+  )
+  -- in a box
+  eq(
+    { "+-----------+", "| +-------+ |", "| | xxabc | |", "| +-------+ |", "| +-----+   |", "| | def |   |", "| +-----+   |", "+-----------+" },
+    edited(
+      { "+---------+", "| +-----+ |", "| | abc | |", "| +-----+ |", "| +-----+ |", "| | def | |", "| +-----+ |", "+---------+" },
+      "3G5|ixx<Esc>"
+    )
+  )
+end)
+
+test("boxes that are joined to one that moves go with it", function()
+  eq(
+    {
+      "+-------+  +---+",
+      "| xxabc |->| x |",
+      "+-------+  +-+-+",
+      "             |",
+      "+-------+    |  +---+",
+      "| wide  |    +->| y |",
+      "+-------+       +---+",
+    },
+    edited({
+      "+-----+  +---+",
+      "| abc |->| x |",
+      "+-----+  +-+-+",
+      "           |",
+      "+-------+  |  +---+",
+      "| wide  |  +->| y |",
+      "+-------+     +---+",
+    }, "2G3|ixx<Esc>")
+  )
+end)
+
+test("the cells of a table get wider together", function()
+  eq(
+    { "+-------+---+", "| xxabc | x |", "+-------+---+", "| def   | y |", "+-------+---+" },
+    edited({ "+-----+---+", "| abc | x |", "+-----+---+", "| def | y |", "+-----+---+" }, "2G3|ixx<Esc>")
+  )
+end)
+
 test("a side can still be removed", function()
   eq({ pair[1], "| ab   |  | x ", pair[3], pair[4] }, edited(pair, "2G15|x"))
   eq({ pair[1], "| ab   ", pair[3], pair[4] }, edited(pair, "2G8|d$"))

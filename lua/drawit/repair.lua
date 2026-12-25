@@ -5,7 +5,7 @@ local config = require("drawit.config")
 local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
 local lines = require("drawit.lines")
-local surround = require("drawit.surround")
+local widen = require("drawit.widen")
 
 local api = vim.api
 local M = {}
@@ -166,22 +166,26 @@ function M.after_edit(text)
 
   -- Every pass puts one side of each row in place, or makes room for it.
   for _ = 1, 100 do
+    -- Rows next to each other are in the same box. Others have their turn in the
+    -- next pass.
     local col, most, late, moved = nil, 0, {}, false
     for _, row in ipairs(edited) do
       local from, to = pushed(old, new, row)
       if from then
         local excess = align(new, row, to, from)
         moved = true
-        if excess > 0 and (not col or from == col) then
+        if excess > 0 and (not col or from == col and late[row - 1]) then
           col, late[row], most = from, excess, math.max(most, excess)
         end
       end
     end
     if col then
-      -- `old` gets wider too, because it says where the sides have to be.
-      surround.insert_columns(new, { row0 = next(late), row1 = next(late) }, col, most, old, late)
-      local row = next(late)
-      surround.insert_columns(old, { row0 = row, row1 = row }, col, most, nil, {})
+      local rows = vim.tbl_keys(late)
+      local row0, row1 = math.min(unpack(rows)), math.max(unpack(rows))
+      local places = widen.places(old, row0, row1, col)
+      widen.insert(new, places, most, late)
+      -- `old` says where the sides have to be, so it gets wider too.
+      widen.insert(old, places, most)
     elseif not moved then
       break
     end
@@ -335,7 +339,8 @@ end
 
 -- Puts the sides on one row back in their columns. Returns whether the drawing
 -- was widened, which moves the columns on every row.
-local function realign(canvas, row, missing)
+local function realign(canvas, row, all_missing)
+  local missing = all_missing[row]
   if not next(missing) then
     return false
   end
@@ -355,7 +360,17 @@ local function realign(canvas, row, missing)
     if from ~= to then
       local excess = align(canvas, row, from, to)
       if excess > 0 then
-        surround.insert_columns(canvas, { row0 = row, row1 = row }, to, excess, nil, { [row] = true })
+        -- Go by the drawing as it looks without the gaps.
+        local whole = Canvas.new()
+        for r = 1, api.nvim_buf_line_count(0) do
+          whole.rows[r] = vim.deepcopy(canvas:row(r))
+        end
+        for r, cols in pairs(all_missing) do
+          for c, char in pairs(cols) do
+            whole:set(r, c, char)
+          end
+        end
+        widen.insert(canvas, widen.places(whole, row, row, to), excess, { [row] = true })
         return true
       end
       moved = moved + to - from
@@ -480,12 +495,14 @@ function M.repair()
     end
   end
   fill_vertical(canvas, empty)
+  -- Gaps get bigger when the drawing is widened, so close them before.
+  fill_horizontal(canvas, first, last)
 
   for _ = 1, 50 do
     local missing = find_missing(canvas, first, last)
     local widened = false
     for r = first, last do
-      widened = realign(canvas, r, missing[r])
+      widened = realign(canvas, r, missing)
       if widened then
         break
       end

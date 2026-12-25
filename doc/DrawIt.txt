@@ -104,7 +104,9 @@ O			continued, and you type in |Virtual-Replace-mode| so
 When you leave Insert mode, and after a command that changes text such as |x|,
 |p| or |:s|, sides that have moved are put back in their columns, or the
 drawing is widened. |C| and d$ in a frame keep its side. To remove a side, use
-|x| on it or |drawit-erase|. See `auto_align` in
+|x| on it or |drawit-erase|. Other boxes keep their size, but move aside if they
+are to the right or joined to one that is. Boxes around the one you edit and
+cells in the same column of a table get wider with it. See `auto_align` in
 |drawit-options|.
 
 							*drawit-canvas*

@@ -294,6 +294,30 @@ function M.insert_rows(canvas, row, count)
   end
 end
 
+---What to insert before a column: a blank, or a part of the line that crosses it.
+---@param canvas drawit.Canvas
+---@param row integer
+---@param col integer
+---@return string
+function M.blank_at(canvas, row, col)
+  if col <= 1 then
+    return " "
+  end
+  local before, after = canvas:get(row, col - 1), canvas:get(row, col)
+  local cross = config.options.chars.cross
+  local right, left = glyphs.arms(before)[2], glyphs.arms(after)[4]
+  local weight, char = 0, before
+  if right > 0 and (left > 0 or after ~= " " and before ~= cross and M.is_line(canvas, row, col - 1)) then
+    weight = right
+  elseif left > 0 and before ~= " " and after ~= cross and M.is_line(canvas, row, col) then
+    weight, char = left, after
+  end
+  if weight == 0 then
+    return " "
+  end
+  return glyphs.render({ 0, weight, 0, weight }, is_ascii(char) and "ascii" or "single")
+end
+
 ---Inserts blanks before a column, continuing a line that crosses it.
 ---@param canvas drawit.Canvas
 ---@param row integer
@@ -304,21 +328,7 @@ function M.insert_cells(canvas, row, col, count)
   if col > #cells or count < 1 then
     return
   end
-  local before, after = canvas:get(row, col - 1), canvas:get(row, col)
-  local cross = config.options.chars.cross
-  local right, left = glyphs.arms(before)[2], glyphs.arms(after)[4]
-  local fill = " "
-  if col > 1 then
-    local weight, char = 0, before
-    if right > 0 and (left > 0 or after ~= " " and before ~= cross and M.is_line(canvas, row, col - 1)) then
-      weight = right
-    elseif left > 0 and before ~= " " and after ~= cross and M.is_line(canvas, row, col) then
-      weight, char = left, after
-    end
-    if weight > 0 then
-      fill = glyphs.render({ 0, weight, 0, weight }, is_ascii(char) and "ascii" or "single")
-    end
-  end
+  local fill = M.blank_at(canvas, row, col)
   for _ = 1, count do
     table.insert(cells, col, fill)
   end

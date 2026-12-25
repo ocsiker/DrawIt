@@ -3,6 +3,7 @@ local Canvas = require("drawit.canvas")
 local glyphs = require("drawit.glyphs")
 local lines = require("drawit.lines")
 local shapes = require("drawit.shapes")
+local widen = require("drawit.widen")
 
 local M = {}
 
@@ -90,15 +91,6 @@ local function trim(canvas, r)
   return block.row1 > 0 and block or nil
 end
 
-local function has_line(canvas, row, from)
-  for col = from, #canvas:row(row) do
-    if lines.is_line(canvas, row, col) then
-      return true
-    end
-  end
-  return false
-end
-
 -- How many cells are missing next to a block for a blank and a side of the box,
 -- and one more blank if text follows.
 local function missing(canvas, block, edge, step)
@@ -118,60 +110,15 @@ local function missing(canvas, block, edge, step)
   return most
 end
 
----Inserts blanks before a column in the rows of a block. If that would move
----lines, the rows of the whole drawing move, so that it stays in one piece.
----@param canvas drawit.Canvas
----@param block { row0: integer, row1: integer }
----@param col integer
----@param count integer
----@param intact? drawit.Canvas the drawing to go by, if this one is damaged
----@param skip? table<integer, any> rows to leave alone
-function M.insert_columns(canvas, block, col, count, intact, skip)
-  if count < 1 then
-    return
-  end
-  local by = intact or canvas
-  local row0, row1 = block.row0, block.row1
-  local moves_lines = false
-  for row = row0, row1 do
-    moves_lines = moves_lines or has_line(by, row, col)
-  end
-  if moves_lines or skip then
-    while row0 > 1 and #by:row(row0 - 1) > 0 do
-      row0 = row0 - 1
-    end
-    while row1 < vim.api.nvim_buf_line_count(0) and #by:row(row1 + 1) > 0 do
-      row1 = row1 + 1
-    end
-  end
-  -- Find all places first: whether something is a line depends on other rows.
-  local places = {}
-  for row = row0, row1 do
-    local at = col
-    if row < block.row0 or row > block.row1 then
-      if not has_line(by, row, 1) then
-        at = nil
-      elseif is_text(by, row, col) or is_text(by, row, col - 1) and is_text(by, row, col + 1) then
-        -- Do not split words.
-        local _, last = phrase(by, row, is_text(by, row, col) and col or col - 1)
-        at = last + 1
-      end
-    end
-    places[row] = at
-  end
-  for row, at in pairs(places) do
-    if not (skip and skip[row]) then
-      lines.insert_cells(canvas, row, at, count)
-    end
-  end
-end
-
 -- Makes room on the left and right.
-local function widen(canvas, block)
+local function make_room(canvas, block)
   local left = missing(canvas, block, block.col0, -1)
   local right = missing(canvas, block, block.col1, 1)
-  M.insert_columns(canvas, block, block.col1 + 1, right)
-  M.insert_columns(canvas, block, block.col0, left)
+  for _, side in ipairs({ { block.col1 + 1, right }, { block.col0, left } }) do
+    if side[2] > 0 then
+      widen.insert(canvas, widen.places(canvas, block.row0, block.row1, side[1]), side[2])
+    end
+  end
   block.col0, block.col1 = block.col0 + left, block.col1 + left
 end
 
@@ -202,7 +149,7 @@ function M.surround(region, state)
   if not block then
     return "there is no text to surround"
   end
-  widen(canvas, block)
+  make_room(canvas, block)
   if not is_free(canvas, block.row1 + 1, block) then
     lines.insert_rows(canvas, block.row1, 1)
   end
