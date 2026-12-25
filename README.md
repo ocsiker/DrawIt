@@ -3,14 +3,14 @@
 Draw lines, boxes, arrows and ellipses in Neovim by moving the cursor.
 
 ```
-┌────────┐         ┌─────┐
-│ client ├────────>│ API │
-└────────┘         └─────┘
+┌──────┐    ┌──────┐
+│      ├───>│      │
+└──────┘    └──────┘
 ```
 
 This is a Lua rewrite of Charles E. Campbell's
-[DrawIt](http://www.vim.org/scripts/script.php?script_id=40) for Neovim 0.10+.
-It has no dependencies.
+[DrawIt](http://www.vim.org/scripts/script.php?script_id=40). It needs Neovim
+0.10 or later and nothing else.
 
 ## Install
 
@@ -24,18 +24,65 @@ return {
     { "<leader>uo", "<cmd>DrawIt toggle<cr>", desc = "Toggle DrawIt" },
   },
   opts = {
-    mode = "single", -- "ascii" (default), "single" or "double"
+    mode = "single", -- line style: "ascii" (default), "single" or "double"
   },
 }
 ```
 
-The plugin defines no global mappings. The keys below exist only while DrawIt is
-on, only in that buffer, and show up in which-key. Mappings they replace, such
-as `H`, `L` and `K` in LazyVim, come back when you stop.
+## Quick start
+
+1. Press `<leader>uo` to start.
+2. Draw a line with `H` `J` `K` `L` or the arrow keys. `10L` draws 10 cells.
+3. Draw a box: press `<C-v>`, select an area, then press `\b`.
+4. Press `<leader>uo` again to stop.
+
+## Line styles
+
+| Style | Command | Looks like |
+| --- | --- | --- |
+| `ascii` | `:DInrml` | `+--+` |
+| `single` | `:DIsngl` | `┌──┐` |
+| `double` | `:DIdbl` | `╔══╗` |
+
+```
+ascii                   single                  double
++------+    +------+    ┌──────┐    ┌──────┐    ╔══════╗    ╔══════╗
+|      +--->|      |    │      ├───>│      │    ║      ╠═══>║      ║
++------+    +------+    └──────┘    └──────┘    ╚══════╝    ╚══════╝
+```
+
+`mode` in `opts` sets the style DrawIt starts with. The commands change it at any
+time, also in the middle of a drawing, and start DrawIt if it is off. Lines of
+different styles join:
+
+```
+────════╗
+        ║
+        ║
+```
+
+To switch with a key, add your own to `keys` in the spec above:
+
+```lua
+{ "<leader>u1", "<cmd>DInrml<cr>", desc = "DrawIt: ascii lines" },
+{ "<leader>u2", "<cmd>DIsngl<cr>", desc = "DrawIt: single lines" },
+{ "<leader>u3", "<cmd>DIdbl<cr>", desc = "DrawIt: double lines" },
+```
+
+You can also choose the characters of the `ascii` style:
+
+```lua
+opts = {
+  mode = "ascii",
+  chars = { horizontal = "=", vertical = "!", cross = "#" },
+}
+```
 
 ## Keys
 
-`<localleader>` is `\` in LazyVim and in Neovim's defaults.
+These keys exist only while DrawIt is on, only in that buffer, and show up in
+which-key. Mappings they replace, such as `H`, `L` and `K` in LazyVim, come back
+when you stop. `<localleader>` is `\` in LazyVim and in Neovim's defaults.
 
 | Key | Action |
 | --- | --- |
@@ -67,7 +114,7 @@ is register `a` unless you choose another one with `:SetBrush b`.
 
 | Command | Action |
 | --- | --- |
-| `:DrawIt [mode]`, `:DIstart [mode]` | start, or change the mode |
+| `:DrawIt [mode]`, `:DIstart [mode]` | start, or change the line style |
 | `:DrawIt!`, `:DrawIt stop`, `:DIstop` | stop |
 | `:DrawIt toggle` | start or stop |
 | `:DrawIt erase` | toggle erasing |
