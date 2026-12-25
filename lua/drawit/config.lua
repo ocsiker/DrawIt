@@ -90,6 +90,7 @@ M.defaults = {
     -- normal and visual mode
     erase_line = "<localleader>x",
     surround = "<localleader>s",
+    titled_box = "<localleader>S", -- a title, a line and rows below it
     move = "<localleader>m",
 
     -- insert mode

@@ -46,8 +46,7 @@ function M.erase(keep_content)
   local cells, shared = {}, {}
   for r = box.row0, box.row1 do
     for c = box.col0, box.col1 do
-      local side = r == box.row0 or r == box.row1 or c == box.col0 or c == box.col1
-      if side then
+      if links.is_side(box, r, c) then
         local stays = links.on_side(others, r, c) or keep_content and goes_through(canvas, box, r, c)
         table.insert(stays and shared or cells, { r, c })
       elseif not keep_content then

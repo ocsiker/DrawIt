@@ -2,6 +2,7 @@
 local Canvas = require("drawit.canvas")
 local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
+local jump = require("drawit.jump")
 local keyloop = require("drawit.keyloop")
 local lines = require("drawit.lines")
 local notify = require("drawit.notify")
@@ -210,12 +211,28 @@ local function enclosure(canvas, row, col)
   return { row0 = r.row0 - 1, col0 = r.col0 - 1, row1 = r.row1 + 1, col1 = r.col1 + 1 }, size
 end
 
+-- The whole box if a frame is only a part of it, such as the title.
+local function whole(canvas, frame)
+  for _, box in ipairs(frame and jump.boxes(canvas) or {}) do
+    if
+      box.dividers
+      and box.col0 == frame.col0
+      and box.col1 == frame.col1
+      and box.row0 <= frame.row0
+      and box.row1 >= frame.row1
+    then
+      return box
+    end
+  end
+  return frame
+end
+
 ---The smallest frame around the cursor, or the one the cursor is on.
 function M.frame()
   local canvas = Canvas.new()
   local row, col = Canvas.cursor()
   if not lines.is_line(canvas, row, col) then
-    return (enclosure(canvas, row, col))
+    return whole(canvas, (enclosure(canvas, row, col)))
   end
   local best, best_size
   for dr = -1, 1 do
@@ -229,7 +246,7 @@ function M.frame()
       end
     end
   end
-  return best
+  return whole(canvas, best)
 end
 
 ---Moves the frame at the cursor, or a selection, with the keyboard.

@@ -1254,6 +1254,122 @@ end)
 
 -- mouse, in a child process because it needs a UI -----------------------------
 
+-- boxes with a title ---------------------------------------------------------
+
+-- Presses keys that ask for text, and answers.
+local function titled(content, input, answer, mode)
+  local original = vim.ui.input
+  vim.ui.input = function(_, on_confirm)
+    on_confirm(answer)
+  end
+  start(content, mode or "ascii")
+  keys(input)
+  vim.wait(20)
+  vim.ui.input = original
+  return lines()
+end
+
+local user = {
+  "+------+",
+  "| User |",
+  "+------+",
+  "| id   |",
+  "| name |",
+  "+------+",
+}
+
+test("a new box with a title", function()
+  eq(user, titled({ "" }, "\\S", "User | id | name"))
+  eq({ 4, 3 }, { vim.fn.line("."), vim.fn.virtcol(".") })
+  eq({ "╔═════╗", "║ Tên ║", "╠═════╣", "║     ║", "╚═════╝" }, titled({ "" }, "\\S", "Tên", "double"))
+  eq({ "" }, titled({ "" }, "\\S", nil))
+  eq({ "" }, titled({ "" }, "\\S", " | "))
+end)
+
+test("a new box with a title goes below what is in the way", function()
+  local expected = { "", "", "some text", "" }
+  vim.list_extend(expected, user)
+  eq(expected, titled({ "", "", "some text" }, "\\S", "User | id | name"))
+end)
+
+test("a title for text, a selection and a box", function()
+  eq(user, on({ "User", "id", "name" }, "\\S", "ascii"))
+  eq(user, on({ "User", "id", "name" }, "VG\\S", "ascii"))
+  local plain = { "+------+", "| User |", "| id   |", "| name |", "+------+" }
+  eq(user, on(plain, "4G4|\\S", "ascii"))
+  eq({ "┌───┐", "│ a │", "├───┤", "│   │", "└───┘" }, on({ "┌───┐", "│ a │", "└───┘" }, "2G3|\\S", "ascii"))
+  -- A second time, nothing changes.
+  eq(user, on(user, "4G4|\\S", "ascii"))
+  -- Boxes side by side get their lines in the same row.
+  eq(
+    { "+---+ +---+", "| a | | c |", "+---+ +---+", "| b | | d |", "+---+ +---+" },
+    on({ "+---+ +---+", "| a | | c |", "| b | | d |", "+---+ +---+" }, "2G3|\\S2G9|\\S", "ascii")
+  )
+  -- Lines beside and below the box go on, but not into it.
+  eq(
+    { "+---+ |", "| a | |", "+---+ |", "|   | |", "+-+-+ |", "  |   |" },
+    on({ "+---+ |", "| a | |", "+-+-+ |", "  |   |" }, "2G3|\\S", "ascii")
+  )
+end)
+
+test("a box with a title is one box", function()
+  local jump, Canvas = require("drawit.jump"), require("drawit.canvas")
+  local function boxes(content)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, content)
+    return jump.boxes(Canvas.new())
+  end
+  eq({ { row0 = 1, col0 = 1, row1 = 6, col1 = 8, dividers = { 3 } } }, boxes(user))
+  eq(1, #boxes({ "┌─┐", "│a│", "├─┤", "│b│", "├─┤", "│c│", "└─┘" }))
+  -- Two boxes on top of each other, and the cells of a table, are not.
+  eq(2, #boxes({ "+-+", "|a|", "+-+", "+-+", "|b|", "+-+" }))
+  eq(4, #boxes({ "+-+-+", "|a|b|", "+-+-+", "|c|d|", "+-+-+" }))
+end)
+
+test("move, erase and edit a box with a title", function()
+  local moved = { "" }
+  vim.list_extend(moved, user)
+  for _, cell in ipairs({ "2G4|", "5G4|", "3G4|", "1G1|" }) do
+    eq(moved, on(user, cell .. "\\mj<CR>", "ascii"))
+    eq({ "", "", "", "", "", "" }, on(user, cell .. "\\d", "ascii"))
+    eq({ "", "  User", "", "  id", "  name", "" }, on(user, cell .. "\\D", "ascii"))
+    eq(user, on(user, cell .. "\\j", "ascii"))
+  end
+  eq(
+    { "+--------+", "| UserXX |", "+--------+", "| id     |", "| name   |", "+--------+" },
+    on(user, "2G6|aXX<Esc>", "ascii")
+  )
+  eq(
+    { "+------+", "| User |", "+------+", "| id   |", "| name |", "| age  |", "+------+" },
+    on(user, "5G3|oage<Esc>", "ascii")
+  )
+end)
+
+test("repair a box with a title", function()
+  local damaged = vim.deepcopy(user)
+  damaged[4], damaged[5] = "| id  |", "| name|"
+  eq(user, on(damaged, "4G2|\\j", "ascii"))
+  eq({ "+-----+", "| ab  |", "+-----+", "| c   |", "+-----+" }, on({ "+-----+", "| ab |", "+-----+", "| c     |", "+-----+" }, "2G2|\\j", "ascii"))
+  -- What is between two boxes stays open.
+  local stacked = { "+-----+", "| a   |", "+--+--+", "   |", "   |", "+--+--+", "| b   |", "+-----+" }
+  eq(stacked, on(stacked, "2G2|\\j", "ascii"))
+end)
+
+test("lines follow a box with a title", function()
+  local pair = {
+    "+------+     +-------+",
+    "| User |     | Order |",
+    "+------+     +-------+",
+    "| id   +---->| id    |",
+    "| name |     | total |",
+    "+------+     +-------+",
+  }
+  local result = on(pair, "2G16|\\m3l<CR>", "ascii")
+  eq("| id   +------->| id    |", result[4])
+  eq("| User |        | Order |", result[2])
+  -- Erasing one leaves the line.
+  eq("| id   +---->", on(pair, "2G16|\\d", "ascii")[4])
+end)
+
 local function child(content)
   local chan = vim.fn.jobstart({ vim.v.progpath, "--clean", "--embed" }, { rpc = true })
   local function request(method, ...)
@@ -1401,6 +1517,29 @@ test("connect boxes by letter", function()
   c.input("u\\a<Esc>")
   eq(content, c.lines())
   c.close()
+end)
+
+test("connect boxes with a title", function()
+  local content = {
+    "+------+     +-------+",
+    "| User |     | Order |",
+    "+------+     +-------+",
+    "| id   |     | id    |",
+    "| name |     | total |",
+    "+------+     +-------+",
+  }
+  for _, cell in ipairs({ "2G3|", "5G3|" }) do
+    local c = child(content)
+    -- The other box has a single letter.
+    c.input(cell .. "\\aa")
+    local result = c.lines()
+    eq("| id   +---->| id    |", result[4])
+    result[4] = content[4]
+    eq(content, result)
+    c.input("\\t1 |  | N<CR>")
+    eq("+------+ 1  N +-------+", c.lines()[3])
+    c.close()
+  end
 end)
 
 test("connect boxes that are not side by side", function()

@@ -232,6 +232,32 @@ local function open_cross(canvas, row, col, dir)
   return not lines.connections(canvas, row, col)[dirs[dir].opposite]
 end
 
+-- Whether two "+" above each other are corners of one box, such as the content of
+-- a box with a title: level lines lead from both to the same column, end there,
+-- and are joined by a side.
+local function are_corners(canvas, r0, r1, col)
+  for _, dir in ipairs({ "left", "right" }) do
+    local step, back = dirs[dir].col, dirs[dir].opposite
+    local function goes_on(row, c)
+      return arm(canvas, row, c, dir) > 0 and arm(canvas, row, c + step, back) > 0
+    end
+    local c = col
+    while goes_on(r0, c) and goes_on(r1, c) do
+      c = c + step
+    end
+    if c ~= col and not goes_on(r0, c) and not goes_on(r1, c) then
+      local row = r0
+      while row < r1 and arm(canvas, row, c, "down") > 0 and arm(canvas, row + 1, c, "up") > 0 do
+        row = row + 1
+      end
+      if row == r1 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 -- Whether two loose ends, with a gap between them, are parts of one line.
 -- `dir` leads from the first to the second.
 local function belong(canvas, r0, c0, r1, c1, dir)
@@ -245,7 +271,10 @@ local function belong(canvas, r0, c0, r1, c1, dir)
     end
     -- On the side of a frame, a "+" with a line on one side only is usually a
     -- junction next to the gap.
-    return a ~= cross or b ~= cross or open_cross(canvas, r0, c0, dir) and open_cross(canvas, r1, c1, back)
+    return a ~= cross
+      or b ~= cross
+      or open_cross(canvas, r0, c0, dir) and open_cross(canvas, r1, c1, back)
+      or are_corners(canvas, r0, r1, c0)
   elseif from_a then
     return lines.heads[b] == dir and (a ~= cross or open_cross(canvas, r0, c0, dir))
   elseif from_b then

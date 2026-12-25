@@ -52,9 +52,58 @@ local function box_at(canvas, row, col, count)
   end
 end
 
----All boxes in the buffer.
+-- Joins boxes that are on top of each other and share a whole side, such as the
+-- title and the content of one box. The cells of a table with more than one
+-- column stay as they are.
+local function join_sections(boxes)
+  local by_left, by_right, by_top = {}, {}, {}
+  for _, box in ipairs(boxes) do
+    by_left[box.col0] = by_left[box.col0] or {}
+    by_right[box.col1] = by_right[box.col1] or {}
+    table.insert(by_left[box.col0], box)
+    table.insert(by_right[box.col1], box)
+    by_top[key(box.row0, box.col0)] = box
+  end
+  local function is_cell(box)
+    for _, others in ipairs({ by_left[box.col1] or {}, by_right[box.col0] or {} }) do
+      for _, other in ipairs(others) do
+        if other.row0 < box.row1 and other.row1 > box.row0 then
+          return true
+        end
+      end
+    end
+    return false
+  end
+
+  -- Where one box stands right on top of another, the lower side of the first one
+  -- seems to be the upper side of a box too, because "+" has arms on all sides.
+  local function is_seam(box)
+    local next_box = by_top[key(box.row0 + 1, box.col0)]
+    return next_box ~= nil and next_box.col1 == box.col1 and next_box.row1 == box.row1
+  end
+
+  local result, joined = {}, {}
+  -- Boxes are in the order of their first rows, so upper sections come first.
+  for _, box in ipairs(boxes) do
+    if not joined[box] and not is_seam(box) then
+      local whole = box
+      local below = by_top[key(box.row1, box.col0)]
+      while below and below.col1 == box.col1 and not is_seam(below) and not is_cell(box) and not is_cell(below) do
+        joined[below] = true
+        local dividers = vim.list_extend({ below.row0 }, whole.dividers or {})
+        whole = { row0 = box.row0, col0 = box.col0, row1 = below.row1, col1 = box.col1, dividers = dividers }
+        below = by_top[key(below.row1, box.col0)]
+      end
+      result[#result + 1] = whole
+    end
+  end
+  return result
+end
+
+---All boxes in the buffer. One with a title is a single box; `dividers` are the
+---rows of the lines that go across it.
 ---@param canvas drawit.Canvas
----@return { row0: integer, col0: integer, row1: integer, col1: integer }[]
+---@return { row0: integer, col0: integer, row1: integer, col1: integer, dividers?: integer[] }[]
 function M.boxes(canvas)
   local boxes = {}
   local count = api.nvim_buf_line_count(0)
@@ -63,7 +112,7 @@ function M.boxes(canvas)
       boxes[#boxes + 1] = box_at(canvas, row, col, count)
     end
   end
-  return boxes
+  return join_sections(boxes)
 end
 
 -- Where to put the cursor in each box: on its first text, or else in its upper
@@ -111,6 +160,11 @@ local function line_targets(canvas)
     end
     for row = box.row0, box.row1 do
       sides[key(row, box.col0)], sides[key(row, box.col1)] = true, true
+    end
+    for _, row in ipairs(box.dividers or {}) do
+      for col = box.col0, box.col1 do
+        sides[key(row, col)] = true
+      end
     end
   end
 

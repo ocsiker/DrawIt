@@ -24,9 +24,21 @@ function M.box_at(boxes, row, col)
   return best
 end
 
+---Whether a cell is on a side of a box, or on a line that divides it.
+function M.is_side(box, row, col)
+  return M.inside(box, row, col)
+    and (
+      row == box.row0
+      or row == box.row1
+      or col == box.col0
+      or col == box.col1
+      or box.dividers ~= nil and vim.tbl_contains(box.dividers, row)
+    )
+end
+
 function M.on_side(boxes, row, col)
   for _, box in ipairs(boxes) do
-    if M.inside(box, row, col) and (row == box.row0 or row == box.row1 or col == box.col0 or col == box.col1) then
+    if M.is_side(box, row, col) then
       return box
     end
   end

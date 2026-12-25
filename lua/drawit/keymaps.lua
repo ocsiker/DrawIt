@@ -16,6 +16,7 @@ local repair = require("drawit.repair")
 local rows = require("drawit.rows")
 local shapes = require("drawit.shapes")
 local surround = require("drawit.surround")
+local titled = require("drawit.titled")
 
 local fn = vim.fn
 local M = {}
@@ -150,6 +151,16 @@ local actions = {
     desc = "Box around text",
     run = function(state)
       local problem = surround.surround(selected_cells(), state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  titled_box = {
+    mode = { "n", "x" },
+    desc = "Box with title",
+    run = function(state)
+      local problem = titled.titled(selected_cells(), state)
       if problem then
         notify.warn(problem)
       end
