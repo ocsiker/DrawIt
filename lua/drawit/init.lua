@@ -188,6 +188,12 @@ function M.setup(opts)
   end)
 end
 
+-- Lines that have not changed are not drawn again, so the marks of conditions would
+-- keep the color they had before.
+local function redraw()
+  vim.cmd("redraw!")
+end
+
 ---Starts drawing in the current buffer, or changes the mode if already started.
 ---@param mode? string "ascii", "single" or "double"
 function M.start(mode)
@@ -217,6 +223,9 @@ function M.start(mode)
   state = { mode = mode or config.options.mode, erase = false, brush = "a", maps = {} }
   states[buf] = state
   enter(state)
+  require("drawit.highlight").setup(function(other)
+    return states[other] ~= nil
+  end)
 
   local keymaps = require("drawit.keymaps")
   keymaps.set(buf, state)
@@ -264,6 +273,7 @@ function M.start(mode)
   })
 
   update_status()
+  redraw()
   notify.state("on (" .. state.mode .. " lines)")
 end
 
@@ -279,6 +289,7 @@ function M.stop()
     api.nvim_buf_del_user_command(buf, "SetBrush")
     leave(state)
     update_status()
+    redraw()
   end
   notify.state("off")
 end

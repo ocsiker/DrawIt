@@ -5,7 +5,7 @@
 -- Where a relation has a symbol, such as "||" or "o<", a canvas shows the line as
 -- it would be without it. Such a cell holds both characters with a mark between
 -- them, so the symbol moves with the cell and is written back if it was not
--- changed. The "(?)" of a box for a condition is held the same way.
+-- changed. The "<?>" of a box for a condition is held the same way.
 local condition_mark = require("drawit.condition_mark")
 local symbols = require("drawit.symbols")
 
@@ -88,7 +88,7 @@ local function read_row(self, row)
     return raw_row(self, r)[c] or " "
   end
   for col, char in ipairs(raw) do
-    local side = (char == "(" or char == "[") and condition_mark.at(raw, col)
+    local side = raw[col + 1] == "?" and condition_mark.at(raw, col)
     if side then
       for c = col, col + 2 do
         cells[c] = side .. CONDITION .. raw[c]
@@ -162,7 +162,7 @@ function Canvas:is_second(row, col)
   return mark == SECOND
 end
 
----Whether a cell is a part of the "(?)" of a box for a condition.
+---Whether a cell is a part of the "<?>" of a box for a condition.
 ---@return boolean
 function Canvas:is_condition(row, col)
   if row < 1 or col < 1 then

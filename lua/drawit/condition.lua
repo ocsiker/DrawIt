@@ -1,4 +1,4 @@
--- Boxes for a condition in a flowchart: a box with "(?)" in its upper side.
+-- Boxes for a condition in a flowchart: a box with "<?>" in its upper side.
 local Canvas = require("drawit.canvas")
 local jump = require("drawit.jump")
 local links = require("drawit.links")
@@ -19,7 +19,7 @@ local function add(box)
     widen.insert(canvas, widen.places(canvas, box.row0, box.row1, box.col1), short)
   end
   if not mark.put(canvas, box.row0, box.col0, box.col1 + math.max(short, 0)) then
-    return "there is no room for (?) on this box"
+    return "there is no room for <?> on this box"
   end
   canvas:commit()
 end

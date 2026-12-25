@@ -179,19 +179,20 @@ key again removes the mark, and a row can have both. The box gets wider if it ha
 
 ### Conditions
 
-`\i` ("if") makes a box for a condition in a flowchart, with `(?)` in its upper side. On
+`\i` ("if") makes a box for a condition in a flowchart, with `<?>` in its upper side. On
 blank space it asks for the text, and on text it draws the box around it. In a box, it adds
 the mark or removes it:
 
 ```
-+-----------+          +----(?)----+
++-----------+          +----<?>----+
 | In stock? |   \i  →  | In stock? |
 +-----------+          +-----------+
 ```
 
 It is a box like any other: all keys that connect, move, erase, widen or repair boxes work on
 it, and `\t` writes `Yes` or `No` on the lines that leave it. The mark stays in the middle when
-the box gets wider, and moves aside for a line that ends there.
+the box gets wider, and moves aside for a line that ends there. While DrawIt is on it has the
+color of the highlight group `DrawItCondition`.
 
 ### Relations between tables
 
@@ -388,7 +389,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>e` | move the start or end of a line along its box |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>S` | box with a title: new, from the text or from the box at the cursor |
-| `<localleader>i` | box for a condition, with `(?)`; in a box, add or remove the mark |
+| `<localleader>i` | box for a condition, with `<?>`; in a box, add or remove the mark |
 | `<localleader>k` | mark the row at the cursor as a foreign key (`FK`), or remove the mark |
 | `<localleader>K` | same for a primary key (`PK`) |
 | `<localleader>R` | connect a foreign key to a primary key, or change the relation |

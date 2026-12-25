@@ -95,7 +95,7 @@ M.defaults = {
     erase_line = "<localleader>x",
     surround = "<localleader>s",
     titled_box = "<localleader>S", -- a title, a line and rows below it
-    condition = "<localleader>i", -- "(?)" on a box, for an "if" in a flowchart
+    condition = "<localleader>i", -- "<?>" on a box, for an "if" in a flowchart
     move = "<localleader>m",
 
     -- insert mode
