@@ -2,6 +2,7 @@
 -- mappings they replace (such as K from an LSP client) are put back afterwards.
 local Canvas = require("drawit.canvas")
 local brush = require("drawit.brush")
+local columns = require("drawit.columns")
 local config = require("drawit.config")
 local connect = require("drawit.connect")
 local draw = require("drawit.draw")
@@ -162,6 +163,16 @@ local actions = {
     desc = "Box with title",
     run = function(state)
       local problem = titled.titled(selected_cells(), state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  align_columns = {
+    mode = "n",
+    desc = "Line up columns",
+    run = function()
+      local problem = columns.align()
       if problem then
         notify.warn(problem)
       end

@@ -1384,6 +1384,42 @@ test("mark a row as a foreign key", function()
   eq(blank, on(blank, "2G3|\\k", "ascii"))
 end)
 
+test("line up names, types and keys", function()
+  local order = {
+    "+----------------+  +---+",
+    "| Order          |  | x |",
+    "+----------------+  +---+",
+    "| id int PK      |",
+    "| user_id int FK +->",
+    "| note varchar   |",
+    "|                |",
+    "+----------------+",
+  }
+  local aligned = {
+    "+--------------------+  +---+",
+    "| Order              |  | x |",
+    "+--------------------+  +---+",
+    "| id      int     PK |",
+    "| user_id int     FK +->",
+    "| note    varchar    |",
+    "|                    |",
+    "+--------------------+",
+  }
+  for _, cell in ipairs({ "2G3|", "5G3|" }) do
+    eq(aligned, on(order, cell .. "\\=", "ascii"))
+  end
+  eq(aligned, on(aligned, "5G3|\\=", "ascii"))
+  -- Marks stay lined up.
+  eq("| note    varchar FK |", on(aligned, "6G3|\\k", "ascii")[6])
+  eq("| id      int     PK FK |", on(aligned, "4G3|\\k", "ascii")[4])
+  eq("| user_id int           +->", on(aligned, "4G3|\\k5G3|\\k", "ascii")[5])
+  -- Types of several words, wide characters, and a box without a title.
+  local wide = { "┌──────────────────────────┐", "│ tên varchar(9)  not null │", "│ 名前 text                │", "└──────────────────────────┘" }
+  eq({ wide[1], "│ tên  varchar(9) not null │", wide[3], wide[4] }, on(wide, "2G3|\\="))
+  local blank = { "+---+", "|   |", "+---+" }
+  eq(blank, on(blank, "2G3|\\=", "ascii"))
+end)
+
 test("a marked row keeps the lines of its box", function()
   eq(
     {

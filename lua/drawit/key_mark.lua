@@ -1,6 +1,7 @@
 -- Marking a row of a box, such as a column of a database table, as a primary or
 -- foreign key.
 local Canvas = require("drawit.canvas")
+local columns = require("drawit.columns")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
 local links = require("drawit.links")
@@ -9,21 +10,8 @@ local widen = require("drawit.widen")
 
 local M = {}
 
--- Splits "user_id PK FK" into the text and its marks.
-local function split(text)
-  local marks = {}
-  while true do
-    local rest, mark = text:match("^(.-)%s*%f[%w]([PF]K)$")
-    -- "FK" must not be the end of a word such as "a_FK".
-    if not rest or marks[mark] or rest ~= "" and not text:find("%s" .. mark .. "$") then
-      return text, marks
-    end
-    text, marks[mark] = rest, true
-  end
-end
-
 ---Puts "PK" or "FK" after the text of the row at the cursor, or removes it. A row
----can have both. The box gets wider if it has to.
+---can have both. The box gets wider if it has to, and rows that were lined up stay so.
 ---@param mark "PK"|"FK"
 ---@return string? problem
 function M.toggle(mark)
@@ -50,13 +38,11 @@ function M.toggle(mark)
     return "there is no text in this row"
   end
 
-  local text, marks = split(table.concat(vim.list_slice(canvas:row(row), first, last)))
+  local aligned = columns.are_aligned(canvas, box)
+  local text, marks = columns.split_marks(table.concat(vim.list_slice(canvas:row(row), first, last)))
   marks[mark] = not marks[mark] or nil
-  local parts = { text ~= "" and text or nil }
-  for _, name in ipairs({ "PK", "FK" }) do
-    parts[#parts + 1] = marks[name] and name or nil
-  end
-  local new = Canvas.parse(table.concat(parts, " "))
+  local suffix = columns.join_marks(marks)
+  local new = Canvas.parse(vim.trim(text .. " " .. suffix))
   -- One blank stays in front of the side.
   local short = first + #new + 1 - box.col1
   if #new > last - first + 1 and short > 0 then
@@ -68,6 +54,9 @@ function M.toggle(mark)
   move.stamp(canvas, { new }, row, first, false)
   canvas:commit()
   Canvas.set_cursor(row, col)
+  if aligned then
+    columns.align()
+  end
 end
 
 return M

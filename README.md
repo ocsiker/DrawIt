@@ -163,6 +163,19 @@ key again removes the mark, and a row can have both. The box gets wider if it ha
 +---------+                +------------+
 ```
 
+`\=` lines up the rows below the title: names, types, and `PK` or `FK`. Write a row as
+`name type`, and press `\=` again after you change one:
+
+```
++----------------+           +--------------------+
+| Order          |           | Order              |
++----------------+           +--------------------+
+| id int PK      |   \=  →   | id      int     PK |
+| user_id int FK |           | user_id int     FK |
+| note varchar   |           | note    varchar    |
++----------------+           +--------------------+
+```
+
 ## Adding rows
 
 While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross the
@@ -325,6 +338,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>S` | box with a title: new, from the text or from the box at the cursor |
 | `<localleader>k` | mark the row at the cursor as a foreign key (`FK`), or remove the mark |
 | `<localleader>K` | same for a primary key (`PK`) |
+| `<localleader>=` | line up names, types and keys in the box at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
 | `o` `O` | add a row below or above; lines that cross it are continued |

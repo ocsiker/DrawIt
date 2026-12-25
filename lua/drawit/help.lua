@@ -43,6 +43,7 @@ local sections = {
     { "box around the text at the cursor", "surround" },
     { "box with a title, new or from text or a box", "titled_box" },
     { "mark a row in a box as foreign, primary key", "foreign_key", "primary_key" },
+    { "line up names, types and keys in a box", "align_columns" },
     { "move the frame at the cursor", "move" },
     { "erase the line at the cursor", "erase_line" },
     { "erase everything connected to it", "erase_figure" },
