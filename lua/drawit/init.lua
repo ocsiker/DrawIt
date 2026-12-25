@@ -131,35 +131,50 @@ local function watch_typing(buf, state)
   })
 end
 
+-- Maps a key with a snacks.nvim toggle, so that which-key shows whether DrawIt
+-- is on. Returns false without snacks.nvim.
+local function map_toggle(key)
+  local snacks = rawget(_G, "Snacks")
+  if not (snacks and snacks.toggle) then
+    return false
+  end
+  snacks
+    .toggle({
+      id = "drawit",
+      name = "DrawIt",
+      get = M.is_active,
+      set = function(on)
+        if on then
+          M.start()
+        else
+          M.stop()
+        end
+      end,
+      notify = false,
+    })
+    :map(key)
+  return true
+end
+
 ---@param opts? drawit.Config
 function M.setup(opts)
   config.setup(opts)
   local key = config.options.toggle_key
-  if not key then
-    return
-  end
-  local snacks = rawget(_G, "Snacks")
-  if snacks and snacks.toggle then
-    snacks
-      .toggle({
-        id = "drawit",
-        name = "DrawIt",
-        get = M.is_active,
-        set = function(on)
-          if on then
-            M.start()
-          else
-            M.stop()
-          end
-        end,
-        notify = false,
-      })
-      :map(key)
-  else
+  if key and not map_toggle(key) then
     vim.keymap.set("n", key, function()
       M.toggle()
     end, { desc = "Toggle DrawIt" })
   end
+  -- Keys that were mapped to the command show the state too. lazy.nvim may map
+  -- them after it has called setup().
+  vim.schedule(function()
+    for _, map in ipairs(api.nvim_get_keymap("n")) do
+      local rhs = (map.rhs or ""):lower()
+      if rhs == "<cmd>drawit toggle<cr>" or rhs == ":drawit toggle<cr>" then
+        map_toggle(map.lhs)
+      end
+    end
+  end)
 end
 
 ---Starts drawing in the current buffer, or changes the mode if already started.

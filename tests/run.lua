@@ -615,6 +615,27 @@ test("toggle key", function()
   vim.keymap.del("n", "gz")
 end)
 
+test("a key mapped to the command becomes a toggle too", function()
+  -- Let what earlier calls of setup() have scheduled run first.
+  local idle = false
+  vim.schedule(function() idle = true end)
+  vim.wait(100, function() return idle end)
+
+  local mapped = {}
+  _G.Snacks = { toggle = function()
+    return { map = function(_, lhs) mapped[#mapped + 1] = lhs end }
+  end }
+  drawit.setup({})
+  -- lazy.nvim maps the keys of a plugin after setup().
+  vim.keymap.set("n", "gz", "<cmd>DrawIt toggle<cr>")
+  vim.keymap.set("n", "gy", "<cmd>DrawIt erase<cr>")
+  vim.wait(100, function() return #mapped > 0 end)
+  _G.Snacks = nil
+  vim.keymap.del("n", "gz")
+  vim.keymap.del("n", "gy")
+  eq({ "gz" }, mapped)
+end)
+
 -- keeping sides in place -----------------------------------------------------
 
 local pair = { "+------+  +---+", "| ab   |  | x |", "| cd   |  | y |", "+------+  +---+" }

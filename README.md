@@ -30,6 +30,9 @@ return {
 In LazyVim, `<leader>u` then shows "Enable DrawIt" or "Disable DrawIt" depending on
 the state of the current buffer, and a notification tells you about each change.
 
+If DrawIt starts with "single lines" and you want `+--+`, your config still has
+`mode = "single"`, which older versions of this page suggested. Change it to `"ascii"`.
+
 ## Quick start
 
 1. Press `<leader>uo` to start.
