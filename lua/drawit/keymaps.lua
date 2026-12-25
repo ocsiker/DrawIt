@@ -5,6 +5,7 @@ local brush = require("drawit.brush")
 local config = require("drawit.config")
 local connect = require("drawit.connect")
 local draw = require("drawit.draw")
+local endpoint = require("drawit.endpoint")
 local erase_box = require("drawit.erase_box")
 local jump = require("drawit.jump")
 local label = require("drawit.label")
@@ -230,6 +231,16 @@ local actions = {
   arrow = connector("Arrow", { arrow = true }),
   line_other = connector("Line, other style", { arrow = false, other = true }),
   arrow_other = connector("Arrow, other style", { arrow = true, other = true }),
+  move_end = {
+    mode = "n",
+    desc = "Move end of line",
+    run = function(state)
+      local problem = endpoint.interactive(state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
   label = {
     mode = "n",
     desc = "Text on a line",

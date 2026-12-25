@@ -21,7 +21,17 @@ local function is_head(canvas, row, col, dir)
     return false
   end
   -- The letter in a word that happens to be below a line is not a head.
-  return char ~= "v" or not (canvas:get(row, col - 1) .. canvas:get(row, col + 1)):find("%w")
+  if char ~= "v" then
+    return true
+  end
+  for _, c in ipairs({ col - 1, col + 1 }) do
+    local beside = canvas:get(row, c)
+    local other_head = beside == "v" and glyphs.arms(canvas:get(row - 1, c))[dirs.down.index] > 0
+    if beside:find("%w") and not other_head then
+      return false
+    end
+  end
+  return true
 end
 
 -- The directions in which a cell is joined to another line or to an arrowhead.

@@ -1,6 +1,7 @@
 -- Text on a line between two boxes: at both ends, such as "1" and "N" for a
 -- relation in a database, and in the middle.
 local Canvas = require("drawit.canvas")
+local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
@@ -83,6 +84,13 @@ function M.existing(canvas, boxes, line)
   local function is_label(row, col)
     if row < 1 or col < 1 or not is_text(canvas, row, col) then
       return false
+    end
+    -- An arrowhead whose line turns right at its tip, as in "---v".
+    local head = lines.heads[canvas:get(row, col)]
+    if head and not (canvas:get(row, col - 1) .. canvas:get(row, col + 1)):find("%w") then
+      if links.on_side(boxes, row + dirs[head].row, col + dirs[head].col) then
+        return false
+      end
     end
     for _, box in ipairs(boxes) do
       if inside(box, row, col) and not inside(box, anchor[1], anchor[2]) then

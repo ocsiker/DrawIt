@@ -73,8 +73,8 @@ end
 
 -- The cells on a box where a line can start in each direction, with the cost of
 -- not being in the middle. Corners and cells with a line already are left out.
--- With `old`, the door that was used before is best.
-local function doors(canvas, box, old)
+-- With `old`, the door that was used before is best, or the only one if `fixed`.
+local function doors(canvas, box, old, fixed)
   local result = {}
   local other = 0
   if old then
@@ -87,7 +87,7 @@ local function doors(canvas, box, old)
     local sideways = dir == "left" or dir == "right"
     if old and old.row == row and old.col == col and old.dir == dir then
       result[#result + 1] = { row = row, col = col, dir = dir, cost = 0 }
-    elseif vertical == sideways and horizontal ~= sideways then
+    elseif not (old and fixed) and vertical == sideways and horizontal ~= sideways then
       result[#result + 1] = { row = row, col = col, dir = dir, cost = off * OFF_CENTER + other }
     end
   end
@@ -109,7 +109,8 @@ end
 ---@param from table one of the boxes
 ---@param to table one of the boxes, or a single cell as a box, with the direction
 ---  in which the line has to arrive there as `dir` if that matters
----@param old? { from?: table, to?: table } the doors that were used before
+---@param old? { from?: table, to?: table, fixed?: boolean } the doors that were
+---  used before, or that have to be used
 ---@return integer[][]? cells from the side of the first box to the side of the second one
 ---@return string? dir the direction it ends in
 function M.find_way(canvas, boxes, from, to, old)
@@ -179,14 +180,14 @@ function M.find_way(canvas, boxes, from, to, old)
       end
     end
   end
-  for _, door in ipairs(targets or doors(canvas, to, old.to)) do
+  for _, door in ipairs(targets or doors(canvas, to, old.to, old.fixed)) do
     local out = dirs[door.dir]
     ends[key(door.row + out.row, door.col + out.col, out.opposite)] = door
   end
 
   local queue, done = new_queue(), {}
   local apart = from.row1 < to.row0 or from.row0 > to.row1
-  for _, door in ipairs(doors(canvas, from, old.from)) do
+  for _, door in ipairs(doors(canvas, from, old.from, old.fixed)) do
     local d = dirs[door.dir]
     local row, col = door.row + d.row, door.col + d.col
     if kind(row, col, door.dir) == "free" then
