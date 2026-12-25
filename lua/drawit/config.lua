@@ -7,6 +7,11 @@ M.defaults = {
   ---@type drawit.Mode
   mode = "ascii",
 
+  -- How the line and arrow keys connect two places that are not in one row or
+  -- column: "elbow" goes down or up and then sideways, "direct" draws a slope.
+  ---@type "elbow"|"direct"
+  connectors = "elbow",
+
   -- A key that starts and stops DrawIt, in every buffer, such as "<leader>uo".
   -- With snacks.nvim (LazyVim), which-key shows whether DrawIt is on.
   ---@type string|false
@@ -71,6 +76,7 @@ M.defaults = {
     put_brush = "<localleader>p",
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
+    help = "<localleader>?",
 
     -- normal and visual mode
     erase_line = "<localleader>x",
@@ -84,6 +90,8 @@ M.defaults = {
     box = "<localleader>b",
     line = "<localleader>l",
     arrow = "<localleader>a",
+    line_other = "<localleader>L", -- the way `connectors` does not say
+    arrow_other = "<localleader>A",
     ellipse = "<localleader>e",
   },
 }
@@ -114,6 +122,10 @@ function M.setup(opts)
     error(("drawit: invalid mode %q (expected ascii, single or double)"):format(tostring(options.mode)), 0)
   end
   options.mode = mode
+
+  if options.connectors ~= "elbow" and options.connectors ~= "direct" then
+    error(("drawit: invalid connectors %q (expected elbow or direct)"):format(tostring(options.connectors)), 0)
+  end
 
   for name in pairs(options.keymaps or {}) do
     if M.defaults.keymaps[name] == nil then

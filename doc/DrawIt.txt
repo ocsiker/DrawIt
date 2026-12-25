@@ -53,6 +53,7 @@ These work in Normal mode. Those marked with # take a count.
     <S-arrow keys>	  #  move without drawing
     < > ^ v		     put an arrowhead and move on
     <localleader> < > ^ v    put a fat arrowhead
+    <localleader>?	     list all keys
     <localleader>q	     stop
 
 Drawing up from the first line and down from the last line adds lines. Lines
@@ -108,7 +109,14 @@ mouse, then use:
     <localleader>b	box
     <localleader>l	line
     <localleader>a	arrow, pointing at the cursor
+    <localleader>L	line, the other way
+    <localleader>A	arrow, the other way
     <localleader>e	ellipse
+
+							*drawit-connectors*
+Lines and arrows go up or down first and then sideways. If an end is on the
+side of a frame, they leave or enter it at a right angle. "The other way" is a
+direct, sloped line. With `connectors` set to "direct" it is the reverse.
 
 							*drawit-surround*
 <localleader>s		Draw a box around the text at the cursor. The text
@@ -165,6 +173,8 @@ toggle_key	A key that starts and stops DrawIt in any buffer. With
 insert_mode	When true, the arrow keys also draw in Insert mode.
 		Default: false.
 
+connectors	"elbow" (default) or "direct", see |drawit-connectors|.
+
 auto_align	Whether to put lines back in their columns after typing.
 		Default: true.
 
@@ -184,7 +194,7 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  toggle_erase erase_line erase_figure surround move
 		  fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
-		  box line arrow ellipse
+		  box line arrow line_other arrow_other ellipse help
 
 Example: >lua
     require("drawit").setup({
