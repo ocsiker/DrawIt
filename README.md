@@ -24,7 +24,7 @@ return {
     { "<leader>uo", "<cmd>DrawIt toggle<cr>", desc = "Toggle DrawIt" },
   },
   opts = {
-    mode = "single", -- line style: "ascii" (default), "single" or "double"
+    mode = "ascii", -- line style: "ascii" (default), "single" or "double"
   },
 }
 ```
@@ -73,7 +73,7 @@ a message.
 
 | Style | Command | Looks like |
 | --- | --- | --- |
-| `ascii` | `:DInrml` | `+--+` |
+| `ascii` (default) | `:DInrml` | `+--+` |
 | `single` | `:DIsngl` | `┌──┐` |
 | `double` | `:DIdbl` | `╔══╗` |
 
