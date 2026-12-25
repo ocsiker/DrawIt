@@ -1,17 +1,22 @@
--- The mark of a box that holds a condition: "[?]" in its upper side.
+-- The mark of a box that holds a condition: "(?)" in its upper side.
 --
---   +----[?]----+
+--   +----(?)----+
 --   | In stock? |
 --   +-----------+
 --
 -- Like the symbols of relations, a canvas shows the plain side in its place, so
 -- the rest of the plugin takes it for a part of the box. See canvas.lua.
+--
+-- It was "[?]" at first, which is a link in Markdown: with 'conceallevel' set, the
+-- brackets are hidden and the side looks too short. That is still recognised, and
+-- becomes "(?)" when the side is drawn again.
 local glyphs = require("drawit.glyphs")
 
 local M = {}
 
 local UP, RIGHT, DOWN, LEFT = 1, 2, 3, 4
-local TEXT = { "[", "?", "]" }
+local TEXT = { "(", "?", ")" }
+local CLOSING = { ["("] = ")", ["["] = "]" }
 -- What it costs to be right beside a corner or a line, in cells from the middle.
 local TOUCHING = 1.5
 
@@ -40,10 +45,9 @@ end
 ---@param col integer
 ---@return string? plain the character of the side without the mark
 function M.at(cells, col)
-  for i, char in ipairs(TEXT) do
-    if cells[col + i - 1] ~= char then
-      return nil
-    end
+  local closing = CLOSING[cells[col]]
+  if not closing or cells[col + 1] ~= "?" or cells[col + 2] ~= closing then
+    return nil
   end
   for step, back in pairs({ [-1] = RIGHT, [1] = LEFT }) do
     local c = step == 1 and col + #TEXT or col - 1
@@ -153,7 +157,7 @@ function M.center_changed(before)
   local Canvas = require("drawit.canvas")
   local canvas
   for row, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
-    if line ~= before[row] and line:find("[?]", 1, true) then
+    if line ~= before[row] and line:find("[%(%[]%?[%)%]]") then
       canvas = canvas or Canvas.new()
       M.center(canvas, row)
     end

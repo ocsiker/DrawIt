@@ -1363,25 +1363,25 @@ local function fresh(content, input)
   return on(content, input, "ascii")
 end
 
-local stock = { "", "+----[?]----+", "| In stock? |", "+-----------+" }
+local stock = { "", "+----(?)----+", "| In stock? |", "+-----------+" }
 
 test("a new box for a condition", function()
   eq(vim.list_slice(stock, 2), titled({ "" }, "\\i", "In stock?"))
   eq({ 2, 3 }, { vim.fn.line("."), vim.fn.virtcol(".") })
-  eq({ "╔══[?]══╗", "║ Còn?  ║", "╚═══════╝" }, titled({ "" }, "\\i", "Còn?", "double"))
-  eq({ "text", "", "+--[?]--+", "| a     |", "| b     |", "+-------+" }, titled({ "text", "" }, "2G\\i", "a | b"))
+  eq({ "╔══(?)══╗", "║ Còn?  ║", "╚═══════╝" }, titled({ "" }, "\\i", "Còn?", "double"))
+  eq({ "text", "", "+--(?)--+", "| a     |", "| b     |", "+-------+" }, titled({ "text", "" }, "2G\\i", "a | b"))
   eq({ "" }, titled({ "" }, "\\i", nil))
 end)
 
 test("a condition from text, a selection and a box", function()
   eq(vim.list_slice(stock, 2), on({ "In stock?" }, "\\i", "ascii"))
-  eq({ "┌───[?]────┐", "│ a b c    │", "│ next one │", "└──────────┘" }, on({ "a b c", "next one" }, "VG\\i"))
+  eq({ "┌───(?)────┐", "│ a b c    │", "│ next one │", "└──────────┘" }, on({ "a b c", "next one" }, "VG\\i"))
   local plain = { "", "+-----------+", "| In stock? |", "+-----------+" }
   eq(stock, on(plain, "3G4|\\i", "ascii"))
   eq({ 3, 4 }, { vim.fn.line("."), vim.fn.virtcol(".") })
   eq(plain, on(stock, "3G4|\\i", "ascii"))
   eq(plain, on(stock, "2G7|\\i", "ascii"))
-  eq({ "+--[?]--+", "| a     |", "+-------+" }, on({ "+---+", "| a |", "+---+" }, "2G3|\\i", "ascii"))
+  eq({ "+--(?)--+", "| a     |", "+-------+" }, on({ "+---+", "| a |", "+---+" }, "2G3|\\i", "ascii"))
 end)
 
 test("move, erase, edit and repair a condition", function()
@@ -1395,7 +1395,7 @@ test("move, erase, edit and repair a condition", function()
     eq({ "", "", "  In stock?", "" }, fresh(stock, cell .. "\\D"))
   end
   eq({ "", "", "  In stock?", "" }, fresh(stock, "2G7|\\x"))
-  local wide = { "", "+------[?]------+", "| In stock? now |", "+---------------+" }
+  local wide = { "", "+------(?)------+", "| In stock? now |", "+---------------+" }
   eq(wide, fresh(stock, "3G11|a now<Esc>"))
   eq(stock, fresh(stock, "3G11|a now<Esc>u"))
   eq({ stock[1], stock[2], stock[3], "| b         |", stock[4] }, fresh(stock, "3G3|ob<Esc>"))
@@ -1403,14 +1403,36 @@ test("move, erase, edit and repair a condition", function()
 end)
 
 test("the mark of a condition moves aside for a line and comes back", function()
-  local drawn = { "      |", "+-[?]-+-----+", stock[3], stock[4] }
+  local drawn = { "      |", "+-(?)-+-----+", stock[3], stock[4] }
   eq(drawn, fresh(stock, "1G7|J"))
   eq(stock, fresh(stock, "1G7|J1G7|\\x"))
   eq(stock, fresh(stock, "2G1|12L"))
 end)
 
-test("[?] in text is not a condition", function()
-  local content = { "a[?]b [?]", "---[?]---", stock[2], "| x [?] y   |", stock[4] }
+test("the old mark of a condition is replaced", function()
+  local old = { "", "+----[?]----+", stock[3], stock[4] }
+  local moved = { "", "", " " .. stock[2], " " .. stock[3], " " .. stock[4] }
+  eq(moved, fresh(old, "3G4|\\mlj<CR>"))
+  eq({ "", "+-----------+", stock[3], stock[4] }, fresh(old, "3G4|\\i"))
+end)
+
+test("Markdown hides nothing of a condition", function()
+  vim.cmd.enew({ bang = true })
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.list_slice(stock, 2))
+  vim.treesitter.start(0, "markdown")
+  local parser = vim.treesitter.get_parser(0, "markdown")
+  parser:parse(true)
+  parser:for_each_tree(function(tree, language)
+    local query = vim.treesitter.query.get(language:lang(), "highlights")
+    for _, _, metadata in query:iter_captures(tree:root(), 0) do
+      eq(nil, metadata.conceal)
+    end
+  end)
+  vim.treesitter.stop(0)
+end)
+
+test("(?) in text is not a condition", function()
+  local content = { "a(?)b (?)", "---(?)---", stock[2], "| x (?) y   |", stock[4] }
   local expected = { content[1], content[2], "", content[3], content[4], content[5] }
   eq(expected, on(content, "4G3|\\mj<CR>", "ascii"))
 end)
@@ -1672,14 +1694,14 @@ test("connect conditions", function()
     "+-----+",
     "",
     "",
-    "+----[?]----+   +---+",
+    "+----(?)----+   +---+",
     "| In stock? |   | b |",
     "+-----------+   +---+",
   }
   -- An arrow can point at the mark, a line moves it aside.
   for input, expected in pairs({
     ["2G3|\\aa"] = { [3] = "+--+--+", [5] = "   v", [6] = content[6] },
-    ["2G3|\\la"] = { [3] = "+--+--+", [5] = "   |", [6] = "+--+-[?]----+   +---+" },
+    ["2G3|\\la"] = { [3] = "+--+--+", [5] = "   |", [6] = "+--+-(?)----+   +---+" },
     ["7G3|\\as"] = { [6] = content[6], [7] = "| In stock? +-->| b |" },
   }) do
     local c = child(content)
