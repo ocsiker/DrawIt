@@ -8,6 +8,7 @@ local lines = require("drawit.lines")
 local links = require("drawit.links")
 local notify = require("drawit.notify")
 local reroute = require("drawit.reroute")
+local symbols = require("drawit.symbols")
 
 local api = vim.api
 local M = {}
@@ -83,6 +84,7 @@ end
 -- The same line seen from the other box.
 local function turn_around(link)
   link.box, link.to = link.to, link.box
+  link.symbols = { near = link.symbols.far, far = link.symbols.near }
   link.door, link.to_door = link.to_door, link.door
   link.heads = { near = link.heads.far, far = link.heads.near }
   link.words = { near = link.words.far, middle = link.words.middle, far = link.words.near }
@@ -90,7 +92,7 @@ end
 
 -- Everything in a line that has a row.
 local function shift_rows(link, count)
-  for _, box in ipairs({ link.box, link.to }) do
+  for _, box in ipairs({ link.box, link.to ~= link.box and link.to or nil }) do
     box.row0, box.row1 = box.row0 + count, box.row1 + count
   end
   for _, cell in ipairs({ link.door, link.to_door or link.point, link.to_door and link.point }) do
@@ -180,10 +182,12 @@ function M.interactive(state)
     for _ = 1, count do
       local door = step(canvas, link.box, link.door, dir)
       if not door and dir == "up" and link.door.dir ~= "up" and link.box.row0 == 1 then
-        added = 2
+        -- The symbol of a relation needs more of them.
+        added = next(link.symbols) and symbols.LENGTH + 1 or 2
         shift_rows(link, added)
-        table.insert(plain, 1, "")
-        table.insert(plain, 1, "")
+        for _ = 1, added do
+          table.insert(plain, 1, "")
+        end
         join()
         reroute.restore(plain)
         canvas = Canvas.new()

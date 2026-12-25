@@ -7,6 +7,8 @@ local jump = require("drawit.jump")
 local lines = require("drawit.lines")
 local links = require("drawit.links")
 local shapes = require("drawit.shapes")
+local symbols = require("drawit.symbols")
+local widen = require("drawit.widen")
 
 local api = vim.api
 local M = {}
@@ -74,7 +76,8 @@ end
 -- The cells on a box where a line can start in each direction, with the cost of
 -- not being in the middle. Corners and cells with a line already are left out.
 -- With `old`, the door that was used before is best, or the only one if `fixed`.
-local function doors(canvas, box, old, fixed)
+-- `rate` returns the cost of a door instead, or nil if it must not be used.
+local function doors(canvas, box, old, fixed, rate)
   local result = {}
   local other = 0
   if old then
@@ -82,13 +85,17 @@ local function doors(canvas, box, old, fixed)
     other = arms[1] + arms[3] > 0 and arms[2] + arms[4] > 0 and BROKEN or OTHER_DOOR
   end
   local function add(row, col, dir, off)
+    local rated = rate and rate(row, col, dir)
+    if rate and not rated then
+      return
+    end
     local arms = glyphs.arms(canvas:get(row, col))
     local vertical, horizontal = arms[1] + arms[3] > 0, arms[2] + arms[4] > 0
     local sideways = dir == "left" or dir == "right"
     if old and old.row == row and old.col == col and old.dir == dir then
       result[#result + 1] = { row = row, col = col, dir = dir, cost = 0 }
     elseif not (old and fixed) and vertical == sideways and horizontal ~= sideways then
-      result[#result + 1] = { row = row, col = col, dir = dir, cost = off * OFF_CENTER + other }
+      result[#result + 1] = { row = row, col = col, dir = dir, cost = rated or off * OFF_CENTER + other }
     end
   end
   local middle_row, middle_col = (box.row0 + box.row1) / 2, (box.col0 + box.col1) / 2
@@ -103,14 +110,23 @@ local function doors(canvas, box, old, fixed)
   return result
 end
 
+---@class drawit.Ends what is known about the ends of a line
+---@field from? table the door that was used before
+---@field to? table
+---@field fixed? boolean whether these doors have to be used
+---@field rate_from? fun(row: integer, col: integer, dir: string): number? the cost of
+---  a door, nil if it must not be used
+---@field rate_to? fun(row: integer, col: integer, dir: string): number?
+---@field symbol_from? boolean whether to go straight for the length of a symbol first
+---@field symbol_to? boolean
+
 ---Finds the best way between two boxes.
 ---@param canvas drawit.Canvas
 ---@param boxes table[] all boxes
 ---@param from table one of the boxes
 ---@param to table one of the boxes, or a single cell as a box, with the direction
 ---  in which the line has to arrive there as `dir` if that matters
----@param old? { from?: table, to?: table, fixed?: boolean } the doors that were
----  used before, or that have to be used
+---@param old? drawit.Ends
 ---@return integer[][]? cells from the side of the first box to the side of the second one
 ---@return string? dir the direction it ends in
 function M.find_way(canvas, boxes, from, to, old)
@@ -150,6 +166,9 @@ function M.find_way(canvas, boxes, from, to, old)
       return nil
     elseif canvas:get(row, col) == " " then
       return "free"
+    elseif canvas:real(row, col) ~= canvas:get(row, col) then
+      -- The symbol of a relation has to stay readable.
+      return nil
     end
     local arms = glyphs.arms(canvas:get(row, col))
     local vertical, horizontal = arms[1] + arms[3] > 0, arms[2] + arms[4] > 0
@@ -167,8 +186,21 @@ function M.find_way(canvas, boxes, from, to, old)
   local function key(row, col, dir)
     return row .. ":" .. col .. ":" .. dir
   end
-  -- Where the way can end, by the cell in front of the second box and the
-  -- direction from there.
+  -- The cells in front of a door that are kept for a symbol, or nil if there is
+  -- no room for it.
+  local function straight(door)
+    local d, cells = dirs[door.dir], {}
+    for i = 1, symbols.LENGTH do
+      cells[i] = { door.row + i * d.row, door.col + i * d.col }
+      if kind(cells[i][1], cells[i][2], door.dir) ~= "free" then
+        return nil
+      end
+    end
+    return cells
+  end
+
+  -- Where the way can end, by the cell in front of the second box, or in front of
+  -- its symbol, and the direction from there.
   local ends = {}
   local targets
   if to.row0 == to.row1 and to.col0 == to.col1 then
@@ -179,28 +211,89 @@ function M.find_way(canvas, boxes, from, to, old)
       end
     end
   end
-  for _, door in ipairs(targets or doors(canvas, to, old.to, old.fixed)) do
+  for _, door in ipairs(targets or doors(canvas, to, old.to, old.fixed, old.rate_to)) do
     local out = dirs[door.dir]
-    ends[key(door.row + out.row, door.col + out.col, out.opposite)] = door
+    local kept = old.symbol_to and straight(door) or nil
+    if kept or not old.symbol_to then
+      local away = kept and #kept + 1 or 1
+      door.kept = kept
+      ends[key(door.row + away * out.row, door.col + away * out.col, out.opposite)] = door
+    end
   end
 
+  local is_relation = old.symbol_from or old.symbol_to
   local queue, done = new_queue(), {}
   local apart = from.row1 < to.row0 or from.row0 > to.row1
-  for _, door in ipairs(doors(canvas, from, old.from, old.fixed)) do
+  for _, door in ipairs(doors(canvas, from, old.from, old.fixed, old.rate_from)) do
     local d = dirs[door.dir]
-    local row, col = door.row + d.row, door.col + d.col
-    if kind(row, col, door.dir) == "free" then
+    local kept = old.symbol_from and straight(door) or nil
+    local away = kept and #kept + 1 or 1
+    local row, col = door.row + away * d.row, door.col + away * d.col
+    local next_kind = (kept or not old.symbol_from) and kind(row, col, door.dir)
+    if next_kind == "free" or kept and next_kind then
       local first = apart and d.row == 0 and SIDEWAYS_FIRST or 0
-      queue.push({ row = row, col = col, dir = door.dir, cost = door.cost + first, door = door })
+      local previous
+      for i, cell in ipairs(kept or {}) do
+        previous = { row = cell[1], col = cell[2], previous = previous, door = i == 1 and door or nil }
+      end
+      queue.push({
+        row = row,
+        col = col,
+        dir = door.dir,
+        cost = door.cost + first,
+        door = not kept and door or nil,
+        previous = previous,
+      })
     end
+  end
+
+  -- Straight from one symbol to the other, less room is enough.
+  if old.symbol_from and old.symbol_to then
+    for _, door in ipairs(doors(canvas, from, old.from, old.fixed, old.rate_from)) do
+      local d = dirs[door.dir]
+      for _, other in ipairs(doors(canvas, to, old.to, old.fixed, old.rate_to)) do
+        local rows, cols = other.row - door.row, other.col - door.col
+        local distance = rows * d.row + cols * d.col
+        local faces = other.dir == d.opposite and rows == distance * d.row and cols == distance * d.col
+        if faces and distance >= 2 * symbols.LENGTH and distance <= 2 * symbols.LENGTH + 1 then
+          local cells = { { door.row, door.col } }
+          for i = 1, distance - 1 do
+            cells[#cells + 1] = { door.row + i * d.row, door.col + i * d.col }
+            if kind(cells[#cells][1], cells[#cells][2], door.dir) ~= "free" then
+              cells = nil
+              break
+            end
+          end
+          if cells then
+            cells[#cells + 1] = { other.row, other.col }
+            local cost = door.cost + other.cost + distance * (d.row ~= 0 and 2 or 1)
+            queue.push({ finish = other, cells = cells, dir = door.dir, cost = cost })
+          end
+        end
+      end
+    end
+  end
+
+  local function crosses_itself(cells)
+    local seen = {}
+    for _, cell in ipairs(cells) do
+      local id = cell[1] .. ":" .. cell[2]
+      if seen[id] then
+        return true
+      end
+      seen[id] = true
+    end
+    return false
   end
 
   while true do
     local entry = queue.pop()
-    if not entry then
+    if not entry or entry.cost == math.huge then
       return nil
     end
-    if entry.finish then
+    if entry.cells then
+      return entry.cells, entry.dir
+    elseif entry.finish then
       local cells = { { entry.finish.row, entry.finish.col } }
       local step = entry.previous
       while step do
@@ -210,11 +303,19 @@ function M.find_way(canvas, boxes, from, to, old)
         end
         step = step.previous
       end
-      return cells, entry.dir
+      -- These are in order from the box.
+      local kept = entry.finish.kept or {}
+      for i = #kept, 1, -1 do
+        table.insert(cells, #cells, kept[i])
+      end
+      -- Only a way around the cells for a symbol can do that.
+      if not crosses_itself(cells) then
+        return cells, entry.dir
+      end
     end
 
-    local id = key(entry.row, entry.col, entry.dir)
-    if not done[id] then
+    local id = not entry.finish and key(entry.row, entry.col, entry.dir)
+    if id and not done[id] then
       done[id] = true
       local here = kind(entry.row, entry.col, entry.dir)
       for _, dir in ipairs(order) do
@@ -223,9 +324,11 @@ function M.find_way(canvas, boxes, from, to, old)
         if dir ~= dirs[entry.dir].opposite and not (turns and here == "crossing") then
           local cost = entry.cost + (turns and TURN or 0)
           if turns and (is_joined(entry.row, entry.col, entry.dir) or is_joined(entry.row, entry.col, d.opposite)) then
-            cost = cost + TOUCHING
+            -- Two relations that look joined would say something else.
+            cost = cost + (is_relation and math.huge or TOUCHING)
           end
-          local door = here == "free" and ends[key(entry.row, entry.col, dir)]
+          local door = ends[key(entry.row, entry.col, dir)]
+          door = door and (here == "free" or door.kept) and door
           if door then
             local late = turns and LATE_TURN or 0
             queue.push({ finish = door, dir = dir, cost = cost + door.cost + late, previous = entry })
@@ -246,6 +349,91 @@ function M.find_way(canvas, boxes, from, to, old)
       end
     end
   end
+end
+
+-- How much room there is between two boxes side by side, nil if they are not.
+local function gap(a, b)
+  if a.col0 > b.col0 then
+    a, b = b, a
+  end
+  local cols = b.col0 - a.col1 - 1
+  return cols >= 0 and cols or nil, b
+end
+
+---Finds a way for a relation, which needs room for its symbols. Moves boxes to
+---the right if there is not enough. Pending writes of the canvas are lost.
+---@param from integer index of one of the boxes
+---@param to integer
+---@param ends fun(from: table, to: table): drawit.Ends called for the boxes as they are
+---@return integer[][]? cells nil if there is no way, then nothing has moved
+---@return string? dir
+function M.find_room(from, to, ends)
+  local canvas = Canvas.new()
+  local boxes = jump.boxes(canvas)
+  local count = #boxes
+  local original = api.nvim_buf_get_lines(0, 0, -1, false)
+  local function search()
+    canvas = Canvas.new()
+    boxes = jump.boxes(canvas)
+    if #boxes ~= count then
+      return nil
+    end
+    return M.find_way(canvas, boxes, boxes[from], boxes[to], ends(boxes[from], boxes[to]))
+  end
+  local function make_room(box, col, cols)
+    widen.insert(canvas, widen.places(canvas, box.row0, box.row1, col), cols)
+    canvas:commit()
+  end
+  local function is_between(cells)
+    local a, b = boxes[from], boxes[to]
+    local left, right = math.min(a.col1, b.col1), math.max(a.col0, b.col0)
+    for _, cell in ipairs(cells) do
+      if cell[2] < left or cell[2] > right then
+        return false
+      end
+    end
+    return true
+  end
+
+  local cells, dir = search()
+  local known = ends(boxes[from], boxes[to])
+  local needed = ((known.symbol_from and symbols.LENGTH or 0) + (known.symbol_to and symbols.LENGTH or 0)) + 1
+  local cols = from ~= to and gap(boxes[from], boxes[to])
+  if cols and needed > 1 and not (cells and is_between(cells)) then
+    -- Lines that go up or down between the boxes need room too.
+    for extra = 0, 6, 2 do
+      local now, right = gap(boxes[from], boxes[to])
+      if now and now < needed + extra then
+        make_room(right, right.col0, needed + extra - now)
+        cells, dir = search()
+        if #boxes ~= count then
+          break
+        elseif cells and is_between(cells) then
+          return cells, dir
+        end
+      end
+    end
+  elseif cells then
+    return cells, dir
+  end
+  api.nvim_buf_set_lines(0, 0, -1, false, original)
+  cells, dir = search()
+  if cells then
+    return cells, dir
+  end
+
+  -- Then to the right of both.
+  for _, index in ipairs({ from, to }) do
+    make_room(boxes[index], boxes[index].col1 + 1, needed)
+    cells, dir = search()
+    if cells then
+      return cells, dir
+    elseif #boxes ~= count then
+      break
+    end
+  end
+  api.nvim_buf_set_lines(0, 0, -1, false, original)
+  return nil
 end
 
 -- The ends of a sloped line between the sides of two boxes that face each other.

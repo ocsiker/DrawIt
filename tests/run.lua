@@ -1642,5 +1642,164 @@ test("connect boxes that are not side by side", function()
   c.close()
 end)
 
+-- relations -------------------------------------------------------------------
+
+local related = {
+  "+------------+         +---------+",
+  "| Order      |         | User    |",
+  "+------------+         +---------+",
+  "| id PK      |    +-||-+ id PK   |",
+  "| user_id FK +->o-+    | name    |",
+  "+------------+         +---------+",
+}
+
+test("relation from a foreign key to a primary key", function()
+  local c = child({
+    "+----------+    +---------+",
+    "| Order    |    | User    |",
+    "+----------+    +---------+",
+    "| id PK    |    | id PK   |",
+    "| user_id  |    | name    |",
+    "+----------+    +---------+",
+  })
+  -- marks the row, and makes room for the line
+  c.input("5G3|\\Ra")
+  eq(related, c.lines())
+  eq({ 5, 3 }, c.eval("[line('.'), virtcol('.')]"))
+  -- again on the same row, and on the line: change what it is
+  c.input("\\R<C-u>1..n | 0..1<CR>")
+  eq("| id PK      |    +-o|-+ id PK   |", c.lines()[4])
+  eq("| user_id FK +->|-+    | name    |", c.lines()[5])
+  c.input("5G16|\\R<C-u>1 | 1<CR>")
+  eq("| user_id FK +-||-+    | name    |", c.lines()[5])
+  c.input("\\R<C-u>1 | 2<CR>")
+  eq("| user_id FK +-||-+    | name    |", c.lines()[5])
+  c.input("5G3|\\R<C-u><CR>")
+  eq(nil, table.concat(c.lines(), "\n"):find("||", 1, true))
+  c.close()
+end)
+
+test("relation needs a foreign key and a primary key", function()
+  local content = { "+----+  +----+", "| A  |  | B  |", "+----+  +----+", "| id |  | id |", "+----+  +----+" }
+  for _, cell in ipairs({ "4G3|", "2G3|", "1G1|", "4G7|" }) do
+    eq(content, on(content, cell .. "\\R", "ascii"))
+  end
+  eq(on(content, "4G3|\\K", "ascii"), on(content, "4G3|\\K\\R", "ascii"))
+end)
+
+test("more relations to one primary key, and one to the same table", function()
+  local c = child({
+    "+-------+         +-------+",
+    "| User  |         | Order |",
+    "+-------+         +-------+",
+    "| id PK |         | a FK  |",
+    "| name  |         | b FK  |",
+    "+-------+         +-------+",
+  })
+  c.input("4G21|\\Ra5G21|\\Ra")
+  eq({
+    "+-------+         +-------+",
+    "| User  +-||-+    | Order |",
+    "+-------+    |    +-------+",
+    "| id PK +-||-+-o<-+ a FK  |",
+    "| name  |    +-o<-+ b FK  |",
+    "+-------+         +-------+",
+  }, c.lines())
+  c.close()
+
+  c = child({ "+-------+", "| Staff |", "+-------+", "| id PK |", "| name  |", "| boss  |", "+-------+" })
+  c.input("6G3|\\Ra")
+  local own = {
+    "+---------+",
+    "| Staff   |",
+    "+---------+",
+    "| id PK   +-||-+",
+    "| name    |    |",
+    "| boss FK +->o-+",
+    "+---------+",
+  }
+  eq(own, c.lines())
+  c.input("\\m4l<CR>")
+  eq(vim.tbl_map(function(line)
+    return "    " .. line
+  end, own), c.lines())
+  c.close()
+end)
+
+test("a line gets the symbols of a relation", function()
+  local c = child({ "+---+    +---+", "| a +--->| b |", "+---+    +---+" })
+  c.input("2G7|\\R1 | N<CR>")
+  eq({ "+---+         +---+", "| a +-||---o<-+ b |", "+---+         +---+" }, c.lines())
+  c.input("\\t1 | has | N<CR>")
+  eq("| a +-||-----o<-+ b |", c.lines()[2])
+  eq("+---+ 1  has  N +---+", c.lines()[1])
+  c.close()
+end)
+
+test("relations follow a moved box and stay at their rows", function()
+  eq({
+    "+------------+",
+    "| Order      |",
+    "+------------+         +---------+",
+    "| id PK      |         | User    |",
+    "| user_id FK +->o-+    +---------+",
+    "+------------+    +-||-+ id PK   |",
+    "                       | name    |",
+    "                       +---------+",
+  }, on(related, "2G26|\\m2j<CR>", "ascii"))
+  -- Too close for both symbols between the boxes, so it takes the other side.
+  eq({
+    "   +------------+      +---------+",
+    "   | Order      |      | User    |",
+    "   +------------+      +---------+",
+    "   | id PK      |      | id PK   +-||-+",
+    "   | user_id FK +->o-+ | name    |    |",
+    "   +------------+    | +---------+    |",
+    "                     |                |",
+    "                     +----------------+",
+  }, on(related, "2G3|\\m3l<CR>", "ascii"))
+  eq(related, on(related, "2G3|\\m3l2j<Esc>", "ascii"))
+end)
+
+test("the end of a relation moves along its box", function()
+  eq({
+    "+------------+         +---------+",
+    "| Order      |         | User    |",
+    "+------------+         +---------+",
+    "| id PK      |   +--||-+ id PK   |",
+    "| user_id FK |   |     | name    |",
+    "+-----------++   |     +---------+",
+    "            |    |",
+    "            v    |",
+    "            o    |",
+    "            |    |",
+    "            +----+",
+  }, on(related, "5G16|\\ej<CR>", "ascii"))
+end)
+
+test("symbols are a part of the line for other keys", function()
+  eq("| user_id FK |         | name    |", on(related, "5G16|\\x", "ascii")[5])
+  eq(related, on(related, "5G3|\\j", "ascii"))
+  -- Typing in a box, and rows above and beside the symbols.
+  local result = on(related, "5G3|ibuyer_<Esc>", "ascii")
+  eq("| buyer_user_id FK +->o-+    | name    |", result[5])
+  eq("| id PK            |    +-||-+ id PK   |", result[4])
+  result = on(related, "4G27|ouid<Esc>", "ascii")
+  eq("| id PK      |    +-||-+ id PK   |", result[4])
+  eq("|            |    |    | uid     |", result[5])
+  eq("| user_id FK +->o-+    | name    |", result[6])
+  -- An upright symbol is not torn apart.
+  local upright = { "+---+", "| a |", "+-+-+", "  |", "  -", "  -", "  |", "  |", "  o", "  ^", "  |", "+-+-+", "| b |", "+---+" }
+  result = on(upright, "5G5|o<Esc>", "ascii")
+  eq({ "  |", "  -", "  -", "  |", "  |", "  |", "  o", "  ^" }, vim.list_slice(result, 4, 11))
+  eq({ "+---+", "| b |", "+---+" }, vim.list_slice(on(upright, "9G3|\\x", "ascii"), 12))
+end)
+
+test("an arrow to a side is not a symbol", function()
+  local content = { "+---+    +----+", "| a +--->|- b |", "+---+    +----+" }
+  eq({ "+---+       +----+", "| a +------>|- b |", "+---+       +----+" }, on(content, "2G13|\\m3l<CR>", "ascii"))
+  eq({ "- a -o- b", "x || y" }, on({ "- a -o- b", "x || y" }, "1G1|\\j", "ascii"))
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 vim.cmd.cquit({ count = failed > 0 and 1 or 0, bang = true })

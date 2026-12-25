@@ -33,21 +33,39 @@ function M.join_marks(marks)
   return marks.PK and "PK" or marks.FK and "FK" or ""
 end
 
+---The first and last column of the text on a row of a box.
+---@return integer|false|nil first nil if the row is blank, false if there are lines
+---@return integer? last
+function M.text_in(canvas, box, row)
+  local first, last
+  for col = box.col0 + 1, box.col1 - 1 do
+    if lines.is_line(canvas, row, col) then
+      return false
+    elseif canvas:get(row, col) ~= " " then
+      first, last = first or col, col
+    end
+  end
+  return first, last
+end
+
+---The marks of a row in a box.
+---@return table<"PK"|"FK", true>
+function M.marks_of(canvas, box, row)
+  local first, last = M.text_in(canvas, box, row)
+  if not first then
+    return {}
+  end
+  local _, marks = M.split_marks(table.concat(vim.list_slice(canvas:row(row), first, last)))
+  return marks
+end
+
 -- The rows below the title, or all rows if there is none, and how they look when
 -- they are lined up.
 local function layout(canvas, box)
   local top = box.dividers and math.min(unpack(box.dividers)) or box.row0
   local rows, left, widths = {}, math.huge, { 0, 0, 0 }
   for row = top + 1, box.row1 - 1 do
-    local first, last
-    for col = box.col0 + 1, box.col1 - 1 do
-      if lines.is_line(canvas, row, col) then
-        first = nil
-        break
-      elseif canvas:get(row, col) ~= " " then
-        first, last = first or col, col
-      end
-    end
+    local first, last = M.text_in(canvas, box, row)
     if first then
       local text, marks = M.split_marks(table.concat(vim.list_slice(canvas:row(row), first, last)))
       -- What follows the name is the type, such as "varchar(20) not null".

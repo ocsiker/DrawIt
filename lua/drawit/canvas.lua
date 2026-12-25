@@ -1,10 +1,23 @@
 -- A view of the current buffer as a grid of screen cells. Reads are cached and
 -- writes are collected until commit(), so one drawing action is one undo step
 -- and touches only the lines it changed.
+--
+-- Where a relation has a symbol, such as "||" or "o<", a canvas shows the line as
+-- it would be without it. Such a cell holds both characters with a mark between
+-- them, so the symbol moves with the cell and is written back if it was not
+-- changed.
+local symbols = require("drawit.symbols")
+
 local api, fn = vim.api, vim.fn
+
+-- Between the plain and the real character: in the left or upper cell of a
+-- symbol, and in the other one.
+local FIRST, SECOND = "\1", "\2"
 
 ---@class drawit.Canvas
 ---@field rows table<integer, string[]>
+---@field raw table<integer, string[]> rows as they are in the buffer
+---@field text? string[] what is shown instead of the buffer
 ---@field dirty table<integer, boolean>
 ---@field trim table<integer, boolean>
 local Canvas = {}
@@ -41,9 +54,64 @@ local function parse(line)
 end
 Canvas.parse = parse
 
+---@param text? string[] lines to show instead of the buffer
 ---@return drawit.Canvas
-function Canvas.new()
-  return setmetatable({ rows = {}, dirty = {}, trim = {} }, Canvas)
+function Canvas.new(text)
+  return setmetatable({ rows = {}, raw = {}, dirty = {}, trim = {}, text = text }, Canvas)
+end
+
+local function raw_row(self, row)
+  local cells = self.raw[row]
+  if not cells then
+    local line
+    if self.text then
+      line = self.text[row]
+    elseif row >= 1 then
+      line = api.nvim_buf_get_lines(0, row - 1, row, false)[1]
+    end
+    cells = parse(line or "")
+    self.raw[row] = cells
+  end
+  return cells
+end
+
+-- A copy of a row in which the cells of symbols hold the plain line too.
+local function read_row(self, row)
+  local raw = raw_row(self, row)
+  local cells = vim.list_slice(raw)
+  local level, upright = symbols.parts()
+  local above, below
+  local function get(r, c)
+    return raw_row(self, r)[c] or " "
+  end
+  for col, char in ipairs(raw) do
+    if level[char] and level[raw[col + 1]] then
+      local direction, plain = symbols.at(get, row, col)
+      if direction == "level" then
+        cells[col] = plain .. FIRST .. char
+        cells[col + 1] = plain .. SECOND .. raw[col + 1]
+      end
+    end
+    if upright[char] then
+      above, below = above or raw_row(self, row - 1), below or raw_row(self, row + 1)
+      for first = row - 1, row do
+        if upright[(first == row and below or above)[col]] then
+          local direction, plain = symbols.at(get, first, col)
+          if direction == "upright" then
+            cells[col] = plain .. (first == row and FIRST or SECOND) .. char
+          end
+        end
+      end
+    end
+  end
+  return cells
+end
+
+-- The plain character, the mark and the real character of a cell with a symbol.
+local function split(cell)
+  if #cell > 2 then
+    return cell:match("^([^\1\2]+)([\1\2])(.+)$")
+  end
 end
 
 ---@param row integer
@@ -51,7 +119,7 @@ end
 function Canvas:row(row)
   local cells = self.rows[row]
   if not cells then
-    cells = parse(api.nvim_buf_get_lines(0, row - 1, row, false)[1] or "")
+    cells = read_row(self, row)
     self.rows[row] = cells
   end
   return cells
@@ -62,7 +130,26 @@ function Canvas:get(row, col)
   if row < 1 or col < 1 then
     return " "
   end
-  return self:row(row)[col] or " "
+  local cell = self:row(row)[col] or " "
+  return #cell > 2 and split(cell) or cell
+end
+
+---Like get(), but with the symbols of relations as they are in the text.
+---@return string char
+function Canvas:real(row, col)
+  if row < 1 or col < 1 then
+    return " "
+  end
+  local cell = self:row(row)[col] or " "
+  local _, _, real = split(cell)
+  return real or cell
+end
+
+---Whether a cell is the right or lower part of a symbol.
+---@return boolean
+function Canvas:is_second(row, col)
+  local _, mark = split(self:row(row)[col] or " ")
+  return mark == SECOND
 end
 
 ---@param row integer
@@ -107,7 +194,11 @@ function Canvas:commit()
   table.sort(rows)
   local count = api.nvim_buf_line_count(0)
   for _, row in ipairs(rows) do
-    local line = table.concat(self.rows[row])
+    local cells = vim.tbl_map(function(cell)
+      local _, _, real = split(cell)
+      return real or cell
+    end, self.rows[row])
+    local line = table.concat(cells)
     if self.trim[row] then
       line = line:gsub("%s+$", "")
     end
@@ -123,7 +214,7 @@ function Canvas:commit()
       api.nvim_buf_set_lines(0, row - 1, row, false, { line })
     end
   end
-  self.dirty, self.trim = {}, {}
+  self.dirty, self.trim, self.raw = {}, {}, {}
 end
 
 ---Adds an empty line above the first one. Pending writes are committed.

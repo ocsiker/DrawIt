@@ -52,14 +52,6 @@ end
 
 -- editing --------------------------------------------------------------------
 
-local function snapshot_canvas(text)
-  local canvas = Canvas.new()
-  for row, line in ipairs(text) do
-    canvas.rows[row] = Canvas.parse(line)
-  end
-  return canvas
-end
-
 -- Whether a line that crosses a row goes through a cell.
 local function crosses(canvas, row, col)
   local found = lines.connections(canvas, row, col)
@@ -155,7 +147,7 @@ function M.after_edit(text)
   if #text ~= api.nvim_buf_line_count(0) then
     return
   end
-  local old, new = snapshot_canvas(text), Canvas.new()
+  local old, new = Canvas.new(text), Canvas.new()
   local edited = {}
   for row, line in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
     if line ~= text[row] then

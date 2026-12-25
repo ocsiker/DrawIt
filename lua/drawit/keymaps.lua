@@ -14,6 +14,7 @@ local label = require("drawit.label")
 local lines = require("drawit.lines")
 local move = require("drawit.move")
 local notify = require("drawit.notify")
+local relation = require("drawit.relation")
 local repair = require("drawit.repair")
 local rows = require("drawit.rows")
 local shapes = require("drawit.shapes")
@@ -163,6 +164,16 @@ local actions = {
     desc = "Box with title",
     run = function(state)
       local problem = titled.titled(selected_cells(), state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  relation = {
+    mode = "n",
+    desc = "Relation to a primary key",
+    run = function(state)
+      local problem = relation.relate(state)
       if problem then
         notify.warn(problem)
       end

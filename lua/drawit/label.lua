@@ -232,12 +232,12 @@ local function plain(like, vertical, mode)
   return glyphs.render(arms, #like == 1 and "ascii" or mode == "ascii" and "single" or mode)
 end
 
--- Makes a part longer. Returns a cell that is on the line afterwards.
-local function lengthen(canvas, part, count, mode)
+-- Makes a part longer, after `skip` cells of it. Returns a cell that is on the line afterwards.
+local function lengthen(canvas, part, count, mode, skip)
   local like = canvas:get(part.row0, part.col0)
   local head = lines.heads[like]
   if part.level then
-    local col = head == "left" and part.col0 + 1 or part.col0
+    local col = head == "left" and part.col0 + 1 or part.col0 + skip
     widen.insert(canvas, widen.places(canvas, part.row0, part.row0, col), count)
     for c = col, col + count - 1 do
       canvas:set(part.row0, c, plain(like, false, mode))
@@ -245,7 +245,7 @@ local function lengthen(canvas, part, count, mode)
     canvas:commit()
     return { part.row0, col }
   end
-  local after = head == "up" and part.row0 or part.row0 - 1
+  local after = head == "up" and part.row0 or part.row0 - 1 + skip
   lines.insert_rows(canvas, after, count)
   for row = after + 1, after + count do
     canvas:set(row, part.col0, plain(like, true, mode))
@@ -328,6 +328,19 @@ local function goes_forward(line, part, texts, single)
   return at_start == (texts.from ~= nil)
 end
 
+-- How many cells at the start of a part have to stay there: the symbol of a
+-- relation and what is between it and the box.
+local function kept_cells(canvas, line, part)
+  local row, col = part.row0, part.col0
+  for _, cell in ipairs({ line.cells[1], line.cells[#line.cells] }) do
+    if cell[1] == row and cell[2] == col then
+      local r, c = row + (part.level and 0 or 2), col + (part.level and 2 or 0)
+      return canvas:real(r, c) ~= canvas:get(r, c) and 3 or 0
+    end
+  end
+  return 0
+end
+
 -- Tries to write all texts, making room where needed unless `fixed` is set.
 local function write_all(cell, words, mode, fixed)
   local rows_added = false
@@ -354,7 +367,7 @@ local function write_all(cell, words, mode, fixed)
         -- What is written so far is not kept.
         local clean = Canvas.new()
         if short > 0 then
-          again = lengthen(clean, part, short, mode)
+          again = lengthen(clean, part, short, mode, kept_cells(clean, line, part))
         elseif not part.level then
           widen.insert(clean, widen.places(clean, part.row0, part.row1, part.col0 + 1), width_of(failed) + 2)
           clean:commit()
@@ -365,7 +378,7 @@ local function write_all(cell, words, mode, fixed)
           clean:commit()
           again = { part.row0 + 1, part.col0 }
         else
-          again = lengthen(clean, part, width_of(failed) + 2, mode)
+          again = lengthen(clean, part, width_of(failed) + 2, mode, kept_cells(clean, line, part))
         end
         break
       end
@@ -441,7 +454,8 @@ end
 
 -- asking ------------------------------------------------------------------------
 
-local function name_of(canvas, box)
+---The first row of text in a box, to name it in a prompt.
+function M.name_of(canvas, box)
   if box then
     for row = box.row0 + 1, box.row1 - 1 do
       local text = vim.trim(table.concat(vim.list_slice(canvas:row(row), box.col0 + 1, box.col1 - 1)))
@@ -509,7 +523,7 @@ function M.edit(state)
   end
   local buf, tick = api.nvim_get_current_buf(), api.nvim_buf_get_changedtick(0)
   vim.ui.input({
-    prompt = ("%s to %s (start | middle | end): "):format(name_of(canvas, line.from), name_of(canvas, line.to)),
+    prompt = ("%s to %s (start | middle | end): "):format(M.name_of(canvas, line.from), M.name_of(canvas, line.to)),
     default = default,
   }, function(input)
     if not input then

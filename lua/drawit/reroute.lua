@@ -9,18 +9,22 @@ local label = require("drawit.label")
 local lines = require("drawit.lines")
 local links = require("drawit.links")
 local shapes = require("drawit.shapes")
+local symbols = require("drawit.symbols")
 
 local api = vim.api
 local M = {}
 
 ---@class drawit.Link a line from a box that is moved to something else
 ---@field box table the box
----@field door table where the line leaves it
+---@field door? table where the line leaves it, if it was there before
 ---@field to? table the box at the other end
 ---@field to_moves boolean whether that one is moved too
 ---@field to_door? table
 ---@field point? table the cell at the other end, if there is no box
 ---@field heads { near?: string, far?: string } arrowheads at its ends
+---@field symbols { near?: drawit.Relation, far?: drawit.Relation }
+---@field rate? { near?: function, far?: function } which doors to use, see drawit.Ends
+---@field make_room? boolean whether to move boxes rather than go around them
 ---@field mode drawit.Mode
 ---@field words { near?: string, middle?: string, far?: string }
 ---@field cells table[] what is erased, with the characters
@@ -82,7 +86,9 @@ local function take(canvas, boxes, moves, wanted)
       local first, last = line.cells[1], line.cells[#line.cells]
       -- A line between two of the boxes is found from both ends.
       local known = seen[id(first)] and seen[id(last)]
-      if not known and line.to ~= box and wanted(box, line) then
+      local ends = symbols.find(canvas, line.cells)
+      -- A relation can lead from a table to itself.
+      if not known and (line.to ~= box or next(ends)) and wanted(box, line) then
         seen[id(first)], seen[id(last)] = true, true
         local head_near = lines.heads[canvas:get(first[1], first[2])] == dirs[line.door.dir].opposite
         local far = lines.heads[canvas:get(last[1], last[2])]
@@ -95,6 +101,7 @@ local function take(canvas, boxes, moves, wanted)
             near = head_near and canvas:get(first[1], first[2]) or nil,
             far = head_far and canvas:get(last[1], last[2]) or nil,
           },
+          symbols = ends,
           cells = {},
           words = {},
         }
@@ -104,7 +111,7 @@ local function take(canvas, boxes, moves, wanted)
           link.to_moves = moves(line.to)
           link.to_door = { row = last[1] + d.row, col = last[2] + d.col, dir = d.opposite }
           junctions[id({ link.to_door.row, link.to_door.col })] = { link.to_door.row, link.to_door.col }
-          if is_in(line.to, box) then
+          if line.to ~= box and is_in(line.to, box) then
             -- The side of the frame that the box is in.
             link.point = { row = link.to_door.row, col = link.to_door.col }
             link.to = nil
@@ -124,7 +131,7 @@ local function take(canvas, boxes, moves, wanted)
           end
         end
         for i, cell in ipairs(line.cells) do
-          link.cells[#link.cells + 1] = { cell[1], cell[2], canvas:get(cell[1], cell[2]) }
+          link.cells[#link.cells + 1] = { cell[1], cell[2], canvas:real(cell[1], cell[2]) }
           -- Where it meets another line, that one stays.
           local around = links.ways(canvas, boxes, cell[1], cell[2])
           local free_end = i == #line.cells and not line.to
@@ -189,7 +196,8 @@ function M.take_line(cell)
       for i, other in ipairs(line.cells) do
         index = index or other[1] == cell[1] and other[2] == cell[2] and i or nil
       end
-      if index and line.to ~= box and (not best or index < least) then
+      local possible = line.to ~= box or symbols.has_any(canvas, line.cells)
+      if index and possible and (not best or index < least) then
         best, least = { box = box, door = line.door }, index
       end
     end
@@ -248,9 +256,30 @@ local function direction(from, to)
   end
 end
 
+-- The cost of the doors for an end with a symbol: it stays at its row of the table.
+local function same_row(door)
+  local sideways = dirs[door.dir].row == 0
+  return function(row, col, dir)
+    if sideways then
+      return row == door.row and (dir == door.dir and 0 or 4) or nil
+    elseif dirs[dir].row ~= 0 then
+      return math.abs(col - door.col) + (dir == door.dir and 0 or 4)
+    end
+  end
+end
+
+local function index_of(boxes, box)
+  for i, other in ipairs(boxes) do
+    if other == box then
+      return i
+    end
+  end
+end
+
 -- Draws a line to where its box is now. Returns its two ends, or nil if there is
--- no way.
-local function draw(link, row, col)
+-- no way. With `moved`, boxes may move to make room; it is called with all boxes
+-- before and after that.
+local function draw(link, row, col, moved)
   local canvas = Canvas.new()
   local boxes = jump.boxes(canvas)
   local near = find_box(boxes, link.box, row, col)
@@ -267,13 +296,46 @@ local function draw(link, row, col)
   end
 
   local near_door, far_door = shift(link.door, row, col), not link.point and shift(link.to_door, to_row, to_col) or nil
+  local rate = link.rate or {}
+  local function rate_of(kind, door)
+    local stays = link.symbols[kind] and door and not link.fixed
+    return rate[kind] or stays and same_row(door) or nil
+  end
+  -- What is known about the ends, for the boxes where they are now.
+  local function ends(near_now, far_now)
+    local a = shift(near_door, 0, near_now.col0 - near.col0)
+    local b = shift(far_door, 0, far_now.col0 - far.col0)
+    return {
+      from = a,
+      to = b,
+      fixed = link.fixed,
+      rate_from = rate_of("near", a),
+      rate_to = rate_of("far", b),
+      symbol_from = link.symbols.near ~= nil,
+      symbol_to = link.symbols.far ~= nil,
+    }
+  end
+
   local cells
-  if link.heads.near and not link.heads.far and not link.point then
+  if moved then
+    if link.point then
+      return nil
+    end
+    cells = connect.find_room(index_of(boxes, near), index_of(boxes, far), ends)
+    canvas = Canvas.new()
+    if cells then
+      moved(boxes, jump.boxes(canvas))
+    end
+  elseif link.heads.near and not link.heads.far and not link.point then
     -- It is an arrow to the box, so look from where it starts.
-    cells = connect.find_way(canvas, boxes, far, near, { from = far_door, to = near_door, fixed = link.fixed })
+    local known = ends(near, far)
+    known.from, known.to = known.to, known.from
+    known.rate_from, known.rate_to = known.rate_to, known.rate_from
+    known.symbol_from, known.symbol_to = known.symbol_to, known.symbol_from
+    cells = connect.find_way(canvas, boxes, far, near, known)
     cells = cells and reverse(cells)
   else
-    cells = connect.find_way(canvas, boxes, near, far, { from = near_door, to = far_door, fixed = link.fixed })
+    cells = connect.find_way(canvas, boxes, near, far, ends(near, far))
   end
   if not cells then
     return nil
@@ -286,6 +348,7 @@ local function draw(link, row, col)
     cells[#cells + 1] = { cells[#cells][1] + d.row, cells[#cells][2] + d.col }
   end
   local first = direction(cells[2], cells[1])
+  local path = vim.list_slice(cells)
   if link.heads.near then
     table.remove(cells, 1)
   end
@@ -296,6 +359,12 @@ local function draw(link, row, col)
   end
   if link.heads.near then
     canvas:set(a[1], a[2], head_like(link.heads.near, first))
+  end
+  if link.symbols.near then
+    symbols.put(canvas, path[3], path[4], link.symbols.near)
+  end
+  if link.symbols.far then
+    symbols.put(canvas, path[#path - 2], path[#path - 3], link.symbols.far)
   end
   canvas:commit()
   return a, b
@@ -374,6 +443,43 @@ local function write_labels(drawn, final)
   return lost
 end
 
+-- Relations need room for their symbols. Draws those for which there was none, and
+-- moves boxes for that. Removes them from `stuck` and adds them to `drawn`.
+local function make_room_for(stuck, taken, drawn, row, col)
+  for i = #stuck, 1, -1 do
+    local link = stuck[i]
+    if next(link.symbols) then
+      local names = {}
+      for j, entry in ipairs(drawn) do
+        names[j] = name_line(entry.cell)
+      end
+      local cell = draw(link, row, col, function(old, new)
+        for j, entry in ipairs(drawn) do
+          entry.cell = find_line(names[j]) or entry.cell
+        end
+        -- What the lines know about their boxes.
+        for _, other in ipairs(taken) do
+          for _, name in ipairs({ { "box", "door", true }, { "to", "to_door", other.to_moves } }) do
+            local box = other[name[1]]
+            local moves = name[3]
+            local index = box and index_of(old, find_box(old, box, moves and row or 0, moves and col or 0))
+            local by = index and new[index].col0 - old[index].col0 or 0
+            if by ~= 0 then
+              local col1 = new[index].col1 - (moves and col or 0)
+              other[name[1]] = vim.tbl_extend("force", box, { col0 = box.col0 + by, col1 = col1 })
+              other[name[2]] = shift(other[name[2]], 0, by)
+            end
+          end
+        end
+      end)
+      if cell then
+        table.remove(stuck, i)
+        drawn[#drawn + 1] = { link = link, cell = cell }
+      end
+    end
+  end
+end
+
 ---Draws the lines again after their boxes have moved.
 ---@param taken drawit.Link[]
 ---@param row integer how far the boxes have moved
@@ -383,15 +489,25 @@ end
 ---@return integer row how far the boxes were moved on to make room
 ---@return integer col
 ---@return integer stuck how many lines there is no way for
+---@return integer[]? cell a cell on the first line that was drawn
 function M.put(taken, row, col, final)
+  local index, before
+  if final and taken[1] then
+    local boxes = jump.boxes(Canvas.new())
+    before = find_box(boxes, taken[1].box, row, col)
+    index = index_of(boxes, before)
+  end
   local drawn, stuck = {}, {}
   for _, link in ipairs(taken) do
-    local cell = draw(link, row, col)
+    local cell = not link.make_room and draw(link, row, col)
     if cell then
       drawn[#drawn + 1] = { link = link, cell = cell }
     else
       stuck[#stuck + 1] = link
     end
+  end
+  if final then
+    make_room_for(stuck, taken, drawn, row, col)
   end
   -- A line that cannot follow stays where it was.
   local canvas = Canvas.new()
@@ -404,15 +520,6 @@ function M.put(taken, row, col, final)
   end
   canvas:commit()
 
-  local index, before
-  if final and taken[1] then
-    local boxes = jump.boxes(Canvas.new())
-    for i, box in ipairs(boxes) do
-      if box == find_box(boxes, taken[1].box, row, col) then
-        index, before = i, box
-      end
-    end
-  end
   local lost = write_labels(drawn, final)
   local after = index and jump.boxes(Canvas.new())[index] or before
   local down, right = 0, 0
@@ -427,7 +534,7 @@ function M.put(taken, row, col, final)
   elseif #lost > 0 then
     problem = "there is no room for this text on the lines: " .. table.concat(lost, ", ")
   end
-  return problem, down, right, #stuck
+  return problem, down, right, #stuck, drawn[1] and drawn[1].cell
 end
 
 return M
