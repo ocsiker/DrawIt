@@ -616,6 +616,11 @@ test("toggle key", function()
 end)
 
 test("a key mapped to the command becomes a toggle too", function()
+  -- Let what earlier calls of setup() have scheduled run first.
+  local idle = false
+  vim.schedule(function() idle = true end)
+  vim.wait(100, function() return idle end)
+
   local mapped = {}
   _G.Snacks = { toggle = function()
     return { map = function(_, lhs) mapped[#mapped + 1] = lhs end }
