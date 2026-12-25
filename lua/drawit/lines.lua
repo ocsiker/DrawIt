@@ -322,6 +322,14 @@ function M.insert_rows(canvas, row, count)
       moved[#moved + 1] = { row + count + 1, row + 1, col, canvas:get(row + 1, col), char }
     end
   end
+  -- So do both parts of the symbol of a relation: the lower one goes to the first
+  -- new row, and the line takes its place.
+  local split = {}
+  for col, char in pairs(bridges) do
+    if canvas:is_second(row + 1, col) and canvas:real(row, col) ~= canvas:get(row, col) then
+      split[#split + 1] = { col = col, symbol = canvas:real(row + 1, col), plain = char }
+    end
+  end
   canvas:commit()
   canvas.rows = {}
   vim.api.nvim_buf_set_lines(0, row, row, false, vim.fn["repeat"]({ "" }, count))
@@ -333,6 +341,10 @@ function M.insert_rows(canvas, row, count)
   for _, head in ipairs(moved) do
     canvas:set(head[1], head[3], head[5])
     canvas:set(head[2], head[3], head[4])
+  end
+  for _, cell in ipairs(split) do
+    canvas:set(row + 1, cell.col, cell.symbol)
+    canvas:set(row + count + 1, cell.col, cell.plain)
   end
 end
 
@@ -360,8 +372,35 @@ function M.blank_at(canvas, row, col)
   return glyphs.render({ 0, weight, 0, weight }, is_ascii(char) and "ascii" or "single")
 end
 
----Where to insert blanks so that no arrowhead is separated from what it points to,
----and what to insert.
+-- Where to insert instead of at a column, so that the symbol of a relation stays
+-- whole and beside its box.
+local function beside_symbol(canvas, row, col)
+  local function is_side(c)
+    local found = connections(canvas, row, c)
+    return found.up ~= nil and found.down ~= nil
+  end
+  for first = math.max(col - 3, 1), col + 1 do
+    if canvas:is_second(row, first + 1) and canvas:real(row, first) ~= canvas:get(row, first) then
+      local a, b = canvas:real(row, first), canvas:real(row, first + 1)
+      local box_left, box_right = a == ">" or b == "o", a == "o" or b == "<"
+      if not box_left and not box_right then
+        box_left = is_side(first - 2)
+        box_right = not box_left and is_side(first + 3)
+      end
+      if box_left and col >= first - 1 and col <= first + 1 then
+        return first + 2
+      elseif box_right and col > first and col <= first + 3 then
+        return first
+      elseif col == first + 1 then
+        return first + 2
+      end
+    end
+  end
+  return col
+end
+
+---Where to insert blanks so that no arrowhead is separated from what it points to
+---and no symbol from its box, and what to insert.
 ---@param canvas drawit.Canvas
 ---@param row integer
 ---@param col integer
@@ -372,6 +411,7 @@ function M.seam(canvas, row, col)
   elseif col > 1 and touches(canvas, row, col - 1, "right") then
     return col - 1, shaft(canvas, row, col - 1)
   end
+  col = beside_symbol(canvas, row, col)
   return col, M.blank_at(canvas, row, col)
 end
 

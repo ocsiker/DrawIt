@@ -68,7 +68,7 @@ local function detach(canvas, r)
   for row = r.row0, r.row1 do
     local cells = {}
     for col = r.col0, r.col1 do
-      local char = canvas:get(row, col)
+      local char = canvas:real(row, col)
       local out = outward(row, col)
       if next(out) then
         local arms = vim.deepcopy(glyphs.arms(char))
@@ -115,7 +115,7 @@ function M.lift(r, opts)
     before[row] = line(row) or ""
     local cells = {}
     for col = r.col0, r.col1 do
-      cells[#cells + 1] = canvas:get(row, col)
+      cells[#cells + 1] = canvas:real(row, col)
     end
     block[#block + 1] = cells
   end

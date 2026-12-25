@@ -21,7 +21,9 @@ end
 -- The smallest box that has its upper left corner in a cell.
 local function box_at(canvas, row, col, count)
   local function arm(r, c, index)
-    return glyphs.arms(canvas:get(r, c))[index] > 0
+    local char = canvas:get(r, c)
+    -- Relations between two tables can go around an area, which is not a box.
+    return glyphs.arms(char)[index] > 0 and canvas:real(r, c) == char
   end
   local function to_right(r, c)
     return arm(r, c, RIGHT) and arm(r, c + 1, LEFT)
@@ -391,9 +393,10 @@ end
 
 ---Lets the user choose one of some boxes by letter.
 ---@param boxes table[] as returned by boxes()
+---@param unlikely? table one of them that gets the last letter
 ---@return table? box nil if cancelled
 ---@return string? problem
-function M.choose_box(boxes)
+function M.choose_box(boxes, unlikely)
   local first, last = visible_rows()
   local row, col = Canvas.cursor()
   local targets = {}
@@ -403,7 +406,8 @@ function M.choose_box(boxes)
         kind = "box",
         box = box,
         label = { box.row0, box.col0 },
-        distance = math.abs((box.row0 + box.row1) / 2 - row) * 2 + math.abs((box.col0 + box.col1) / 2 - col),
+        distance = box == unlikely and math.huge
+          or math.abs((box.row0 + box.row1) / 2 - row) * 2 + math.abs((box.col0 + box.col1) / 2 - col),
       }
     end
   end

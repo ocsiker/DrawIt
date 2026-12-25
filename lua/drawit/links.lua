@@ -24,6 +24,13 @@ function M.box_at(boxes, row, col)
   return best
 end
 
+---The cell in front of the place where a line leaves a box.
+---@param door table
+---@return integer[]
+function M.front(door)
+  return { door.row + dirs[door.dir].row, door.col + dirs[door.dir].col }
+end
+
 ---Whether a cell is on a side of a box, or on a line that divides it.
 function M.is_side(box, row, col)
   return M.inside(box, row, col)

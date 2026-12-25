@@ -215,6 +215,27 @@ a table with more than one column are boxes of their own.
 			gets wider if it has to. Not for the title.
 <localleader>K		The same for a primary key, "PK". A row can have both.
 
+							*drawit-relation*
+<localleader>R		On the row of a foreign key: connect it to the primary
+			key of another box, chosen by letter among those with
+			a row marked "PK". The row is marked "FK" if it is
+			not yet. Boxes move apart if there is no room. If both
+			sides of the "PK" row are taken, the line leads to the
+			title, the top or the bottom of the box.
+			On a row that has a relation, or on a line between two
+			boxes: ask for the symbols at both ends, such as
+			"1 | 0..N". Nothing removes them.
+
+The symbols, at a box to the right of the line:
+    1		-||-	exactly one
+    0..1	-o|-	one or none
+    1..N	-|<-	one or more
+    0..N, N	-o<-	any number
+
+On an upright line, "-" is used for "|", and "^" or "v" for "<". All other keys
+treat the symbols as a part of the line. A relation stays at its rows when a box is
+moved.
+
 							*drawit-columns*
 <localleader>=		Line up the rows of the box at the cursor: the first
 			word is the name, "PK" and "FK" at the end are marks,

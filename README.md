@@ -176,6 +176,41 @@ key again removes the mark, and a row can have both. The box gets wider if it ha
 +----------------+           +--------------------+
 ```
 
+### Relations between tables
+
+`\R` on the row of a foreign key connects it to a primary key. Every box with a `PK` gets
+a letter; type the one to go to. The line runs from that row to the row of the key, and
+the boxes move apart if there is not enough room:
+
+```
++----------+    +---------+            +------------+         +---------+
+| Order    |    | User    |            | Order      |         | User    |
++----------+    +---------+            +------------+         +---------+
+| id PK    |    | id PK   |   \Ra  →   | id PK      |    +-||-+ id PK   |
+| user_id  |    | name    |            | user_id FK +->o-+    | name    |
++----------+    +---------+            +------------+         +---------+
+```
+
+The symbols at the ends ("crow's foot") say how many there can be: here, each order has
+one user, and a user has any number of orders. That is what a new relation starts with,
+and the row gets its `FK` if it has none. Press `\R` on the same row or on the line to
+change it, for example to `1..N | 0..1`:
+
+| Type | At a box to the right | Means |
+| --- | --- | --- |
+| `1` | `-\|\|-` | exactly one |
+| `0..1` | `-o\|-` | one or none |
+| `1..N` | `-\|<-` | one or more |
+| `0..N` or `N` | `-o<-` | any number |
+
+`1 | N` works on a line from `\a` or `\l` too, and an empty answer removes the symbols.
+On a line that goes up or down, `|` becomes `-` and `<` becomes `^` or `v`.
+
+The other keys treat the symbols as a part of the line: `\m` moves a table and its
+relations stay at their rows, `\e` moves an end, `\t` adds text and `\x` erases the line.
+If both sides of the `PK` row are taken, the line goes to the title of the table, or to its
+top or bottom. A foreign key can also refer to its own table; that box has the last letter.
+
 ## Adding rows
 
 While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross the
@@ -338,6 +373,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>S` | box with a title: new, from the text or from the box at the cursor |
 | `<localleader>k` | mark the row at the cursor as a foreign key (`FK`), or remove the mark |
 | `<localleader>K` | same for a primary key (`PK`) |
+| `<localleader>R` | connect a foreign key to a primary key, or change the relation |
 | `<localleader>=` | line up names, types and keys in the box at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
