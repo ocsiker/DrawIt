@@ -1,0 +1,114 @@
+local M = {}
+
+---@alias drawit.Mode "ascii"|"single"|"double"
+
+---@class drawit.Config
+M.defaults = {
+  ---@type drawit.Mode
+  mode = "ascii",
+
+  -- Also make the draw_* and move_* keys that are not printable characters
+  -- (arrows, <S-Up>, ...) work in insert mode.
+  insert_mode = false,
+
+  -- Mouse support: drag to select a block, shift-drag to paint with the
+  -- brush, ctrl-drag to move the selected block.
+  mouse = true,
+
+  -- Characters used in "ascii" mode. `ellipse` is used in every mode.
+  chars = {
+    vertical = "|",
+    horizontal = "-",
+    cross = "+",
+    down_right = "\\",
+    down_left = "/",
+    diagonal_cross = "X",
+    ellipse = "*",
+  },
+
+  -- Active only while DrawIt is on, and only in that buffer. A value is a key,
+  -- a list of keys, or false. `keymaps = false` disables all of them.
+  keymaps = {
+    -- normal mode; all of these take a count
+    draw_left = { "<Left>", "H" },
+    draw_right = { "<Right>", "L" },
+    draw_up = { "<Up>", "K" },
+    draw_down = { "<Down>", "J" },
+    draw_up_left = "Q",
+    draw_up_right = "E",
+    draw_down_left = "A",
+    draw_down_right = "D",
+    move_left = "<S-Left>",
+    move_right = "<S-Right>",
+    move_up = "<S-Up>",
+    move_down = "<S-Down>",
+
+    -- normal mode
+    arrow_left = "<",
+    arrow_right = ">",
+    arrow_up = "^",
+    arrow_down = "v",
+    fat_arrow_left = "<localleader><",
+    fat_arrow_right = "<localleader>>",
+    fat_arrow_up = "<localleader>^",
+    fat_arrow_down = "<localleader>v",
+    toggle_erase = "<BS>",
+    fill = "<localleader>f",
+    canvas = "<localleader>c",
+    put_brush = "<localleader>p",
+    replace_brush = "<localleader>r",
+    stop = "<localleader>q",
+
+    -- visual mode
+    box = "<localleader>b",
+    line = "<localleader>l",
+    arrow = "<localleader>a",
+    ellipse = "<localleader>e",
+  },
+}
+
+M.modes = { "ascii", "single", "double" }
+
+---@type drawit.Config
+M.options = vim.deepcopy(M.defaults)
+
+local aliases = { n = "ascii", s = "single", d = "double" }
+
+---Accepts the full names and the one-letter names of the Vim script version.
+---@param name string
+---@return drawit.Mode?
+function M.normalize_mode(name)
+  name = name:lower()
+  name = aliases[name] or name
+  return vim.tbl_contains(M.modes, name) and name or nil
+end
+
+---@param opts? table
+function M.setup(opts)
+  opts = opts or {}
+  local options = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts)
+
+  local mode = M.normalize_mode(tostring(options.mode))
+  if not mode then
+    error(("drawit: invalid mode %q (expected ascii, single or double)"):format(tostring(options.mode)), 0)
+  end
+  options.mode = mode
+
+  for name in pairs(options.keymaps or {}) do
+    if M.defaults.keymaps[name] == nil then
+      error(("drawit: unknown keymap %q"):format(name), 0)
+    end
+  end
+  for name, char in pairs(options.chars) do
+    if M.defaults.chars[name] == nil then
+      error(("drawit: unknown char %q"):format(name), 0)
+    end
+    if type(char) ~= "string" or vim.fn.strdisplaywidth(char) ~= 1 then
+      error(("drawit: chars.%s must be one single-width character"):format(name), 0)
+    end
+  end
+
+  M.options = options
+end
+
+return M

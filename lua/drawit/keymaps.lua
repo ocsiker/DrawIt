@@ -1,0 +1,222 @@
+-- Buffer-local mappings that exist only while DrawIt is on. Buffer-local
+-- mappings they replace (such as K from an LSP client) are put back afterwards.
+local Canvas = require("drawit.canvas")
+local brush = require("drawit.brush")
+local config = require("drawit.config")
+local draw = require("drawit.draw")
+local shapes = require("drawit.shapes")
+
+local fn = vim.fn
+local M = {}
+
+local function warn(message)
+  vim.notify("DrawIt: " .. message, vim.log.levels.WARN)
+end
+
+local function read_key(prompt)
+  vim.api.nvim_echo({ { prompt } }, false, {})
+  local ok, key = pcall(fn.getcharstr)
+  vim.api.nvim_echo({ { "" } }, false, {})
+  if ok and fn.strcharlen(key) == 1 and not key:find("[%c\128]") then
+    return key
+  end
+end
+
+-- Ends visual mode and runs a shape between the two ends of the selection.
+local function visual(shape)
+  return function(state)
+    local row0, col0 = Canvas.cell(fn.getpos("v"))
+    local row1, col1 = Canvas.cursor()
+    vim.cmd.normal({ "\27", bang = true })
+    shape({ row0 = row0, col0 = col0, row1 = row1, col1 = col1 }, state)
+    Canvas.set_cursor(row1, col1)
+  end
+end
+
+local function put(opaque)
+  return function()
+    local register = read_key("Register: ")
+    if register and register:match("^[%w\"*+%-]$") then
+      brush.put(register, opaque)
+    end
+  end
+end
+
+---@type table<string, { mode: string, desc: string, run: fun(state: drawit.State), insert?: boolean }>
+local actions = {
+  toggle_erase = {
+    mode = "n",
+    desc = "Toggle erase",
+    run = function()
+      require("drawit").toggle_erase()
+    end,
+  },
+  fill = {
+    mode = "n",
+    desc = "Fill area",
+    run = function()
+      local char = read_key("Fill with: ")
+      if not char then
+        return
+      elseif fn.strdisplaywidth(char) ~= 1 then
+        warn("can only fill with a single-width character")
+      elseif not shapes.fill(char) then
+        warn("the area around the cursor is not closed")
+      end
+    end,
+  },
+  canvas = {
+    mode = "n",
+    desc = "Add blank lines below",
+    run = function()
+      local count = vim.v.count
+      if count == 0 then
+        count = tonumber(fn.input("How many lines under the cursor? ")) or 0
+      end
+      local row = fn.line(".")
+      vim.api.nvim_buf_set_lines(0, row, row, false, fn["repeat"]({ "" }, count))
+    end,
+  },
+  put_brush = { mode = "n", desc = "Put register, blanks transparent", run = put(false) },
+  replace_brush = { mode = "n", desc = "Put register, blanks opaque", run = put(true) },
+  stop = {
+    mode = "n",
+    desc = "Stop drawing",
+    run = function()
+      require("drawit").stop()
+    end,
+  },
+  box = { mode = "x", desc = "Box", run = visual(shapes.box) },
+  line = { mode = "x", desc = "Line", run = visual(shapes.line) },
+  arrow = { mode = "x", desc = "Arrow", run = visual(shapes.arrow) },
+  ellipse = { mode = "x", desc = "Ellipse", run = visual(shapes.ellipse) },
+}
+
+for _, dir in ipairs({ "left", "right", "up", "down", "up_left", "up_right", "down_left", "down_right" }) do
+  local name = dir:gsub("_", " ")
+  actions["draw_" .. dir] = {
+    mode = "n",
+    insert = true,
+    desc = "Draw " .. name,
+    run = function(state)
+      draw.draw(dir, vim.v.count1, state)
+    end,
+  }
+end
+
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+  actions["move_" .. dir] = {
+    mode = "n",
+    insert = true,
+    desc = "Move " .. dir .. " without drawing",
+    run = function()
+      draw.move(dir, vim.v.count1)
+    end,
+  }
+  actions["arrow_" .. dir] = {
+    mode = "n",
+    desc = "Arrowhead " .. dir,
+    run = function()
+      draw.arrow(dir)
+    end,
+  }
+  actions["fat_arrow_" .. dir] = {
+    mode = "n",
+    desc = "Fat arrowhead " .. dir,
+    run = function(state)
+      draw.fat_arrow(dir, state)
+    end,
+  }
+end
+
+local mouse = {
+  { "n", "<S-LeftMouse>", "Paint with brush", function(state) brush.paint(state, false) end },
+  { "n", "<S-LeftDrag>", "Paint with brush", function(state) brush.paint(state, true) end },
+  { "n", "<S-LeftRelease>", "Paint with brush", function() end },
+  { "n", "<C-LeftMouse>", "Move selected block", brush.move_start },
+  {
+    "x",
+    "<C-LeftMouse>",
+    "Move selected block",
+    function(state)
+      vim.cmd.normal({ "\27", bang = true })
+      brush.move_start(state)
+    end,
+  },
+  { "n", "<C-LeftDrag>", "Move selected block", brush.move_drag },
+  { "n", "<C-LeftRelease>", "Move selected block", brush.move_end },
+}
+
+-- maparg() does not know <leader> and <localleader>.
+local function expand(lhs)
+  local function leader(name)
+    local value = vim.g[name]
+    value = (value == nil or value == "") and "\\" or value
+    return function()
+      return (value:gsub("^<$", "<lt>"))
+    end
+  end
+  lhs = lhs:gsub("<[lL][oO][cC][aA][lL][lL][eE][aA][dD][eE][rR]>", leader("maplocalleader"))
+  return (lhs:gsub("<[lL][eE][aA][dD][eE][rR]>", leader("mapleader")))
+end
+
+---Sets the mappings. Can be called again to take back keys that something else
+---has mapped in the meantime.
+---@param buf integer
+---@param state drawit.State
+function M.set(buf, state)
+  local options = config.options
+
+  local function map(mode, lhs, rhs, desc, opts)
+    lhs = expand(lhs)
+    local id = mode .. lhs
+    local current = vim.api.nvim_buf_call(buf, function()
+      return fn.maparg(lhs, mode, false, true)
+    end)
+    local mapped = current.buffer == 1
+    if mapped and state.maps[id] and current.desc == "DrawIt: " .. desc then
+      return
+    end
+    state.maps[id] = { mode = mode, lhs = lhs, previous = mapped and current or nil }
+    opts = vim.tbl_extend("force", { buffer = buf, silent = true, nowait = true, desc = "DrawIt: " .. desc }, opts or {})
+    vim.keymap.set(mode, lhs, rhs, opts)
+  end
+
+  for name, keys in pairs(options.keymaps or {}) do
+    local action = actions[name]
+    local function run()
+      action.run(state)
+    end
+    for _, lhs in ipairs(type(keys) == "table" and keys or { keys or nil }) do
+      map(action.mode, lhs, run, action.desc)
+      if options.insert_mode and action.insert and lhs:match("^<.+>$") and not lhs:lower():find("leader>") then
+        map("i", lhs, run, action.desc)
+      end
+    end
+  end
+
+  if options.mouse then
+    for _, m in ipairs(mouse) do
+      map(m[1], m[2], function()
+        m[4](state)
+      end, m[3])
+    end
+    map("n", "<LeftDrag>", "<C-v><LeftDrag>", "Select block")
+  end
+end
+
+---@param buf integer
+---@param state drawit.State
+function M.del(buf, state)
+  vim.api.nvim_buf_call(buf, function()
+    for _, map in pairs(state.maps) do
+      pcall(vim.keymap.del, map.mode, map.lhs, { buffer = buf })
+      if map.previous then
+        fn.mapset(map.mode, false, map.previous)
+      end
+    end
+  end)
+  state.maps = {}
+end
+
+return M
