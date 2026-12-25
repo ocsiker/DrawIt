@@ -10,6 +10,8 @@ local M = {}
 ---@field brush string register painted with shift + left mouse button
 ---@field maps table mappings to undo, see keymaps.lua
 ---@field mode_autocmd integer
+---@field align fun() puts lines back in their columns after an edit
+---@field settle fun() takes the text as it is, without aligning anything
 ---@field drag? drawit.Drag
 ---@field virtualedit? string the value found when drawing started
 ---@field window? { win: integer, virtualedit: string }
@@ -70,63 +72,71 @@ local function leave(state)
   end
 end
 
--- Aligns lines after typing. Commands such as `c` change the text before insert
--- mode starts, so the text is also remembered when an operator or visual mode
--- starts.
-local function watch_typing(buf, state)
-  local function remember()
-    return {
-      tick = api.nvim_buf_get_changedtick(buf),
-      text = api.nvim_buf_get_lines(buf, 0, -1, false),
-    }
-  end
-  local before, typing
+-- Aligns lines after text was edited. What is compared with is the text after the
+-- last edit that is dealt with, so it does not matter which command it was.
+local function watch_edits(buf, state)
+  local tick, text, change
 
+  local function last_change()
+    return vim.fn.undotree().seq_last
+  end
+
+  function state.settle()
+    if config.options.auto_align and api.nvim_buf_is_valid(buf) and api.nvim_buf_get_changedtick(buf) ~= tick then
+      tick = api.nvim_buf_get_changedtick(buf)
+      text = api.nvim_buf_get_lines(buf, 0, -1, false)
+      change = api.nvim_buf_call(buf, last_change)
+    end
+  end
+
+  function state.align()
+    if states[buf] ~= state or api.nvim_get_current_buf() ~= buf then
+      return
+    end
+    -- Undo and redo do not add a change. They bring back text that was aligned.
+    if
+      config.options.auto_align
+      and text
+      and api.nvim_buf_get_changedtick(buf) ~= tick
+      and last_change() ~= change
+      and vim.bo[buf].modifiable
+    then
+      require("drawit.repair").after_edit(text)
+    end
+    state.settle()
+  end
+
+  state.settle()
+  local block = false
   state.mode_autocmd = api.nvim_create_autocmd("ModeChanged", {
     group = group,
     pattern = { "*:no*", "*:[vV\22]*" },
     callback = function()
-      if config.options.auto_align and api.nvim_get_current_buf() == buf then
-        local block = vim.v.event.new_mode:sub(1, 1) == "\22"
-        if not (before and before.tick == api.nvim_buf_get_changedtick(buf)) then
-          before = remember()
-        end
-        before.block = block
-      end
+      block = vim.v.event.new_mode:sub(1, 1) == "\22"
     end,
   })
   api.nvim_create_autocmd("InsertEnter", {
     group = group,
     buffer = buf,
     callback = function()
-      typing = nil
-      if config.options.auto_align then
-        local recent = before and api.nvim_buf_get_changedtick(buf) - before.tick <= 1
-        typing = recent and before or remember()
+      -- After rows were added or removed there is nothing to compare rows with.
+      if text and #text ~= api.nvim_buf_line_count(buf) then
+        state.settle()
       end
-      before = nil
     end,
   })
+  api.nvim_create_autocmd("TextChanged", { group = group, buffer = buf, callback = state.align })
   api.nvim_create_autocmd("InsertLeave", {
     group = group,
     buffer = buf,
     callback = function()
-      local done = typing
-      typing = nil
-      if not done then
-        return
-      end
-      local function align()
-        if states[buf] == state and api.nvim_get_current_buf() == buf then
-          require("drawit.repair").after_typing(done.text)
-        end
-      end
-      if done.block then
+      if block then
         -- The text gets to the other rows of a block only after this event.
-        vim.schedule(align)
+        vim.schedule(state.align)
       else
-        align()
+        state.align()
       end
+      block = false
     end,
   })
 end
@@ -218,6 +228,7 @@ function M.start(mode)
     buffer = buf,
     callback = function()
       enter(state)
+      state.settle()
       update_status()
     end,
   })
@@ -229,7 +240,7 @@ function M.start(mode)
       vim.g.DrawItState = ""
     end,
   })
-  watch_typing(buf, state)
+  watch_edits(buf, state)
   api.nvim_create_autocmd("LspAttach", {
     group = group,
     buffer = buf,

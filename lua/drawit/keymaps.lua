@@ -293,6 +293,18 @@ function M.expand(lhs)
   return (lhs:gsub("<[lL][eE][aA][dD][eE][rR]>", leader("mapleader")))
 end
 
+-- Runs something that draws. Edits from before it are aligned first, and what it
+-- draws is left as it is.
+local function drawing(state, run)
+  if fn.mode():sub(1, 1) == "i" or fn.mode():sub(1, 1) == "R" then
+    return run(state)
+  end
+  state.align()
+  local result = run(state)
+  state.settle()
+  return result
+end
+
 ---Sets the mappings. Can be called again to take back keys that something else
 ---has mapped in the meantime.
 ---@param buf integer
@@ -318,7 +330,7 @@ function M.set(buf, state)
   for name, keys in pairs(options.keymaps or {}) do
     local action = actions[name]
     local function run()
-      return action.run(state)
+      return drawing(state, action.run)
     end
     for _, lhs in ipairs(type(keys) == "table" and keys or { keys or nil }) do
       for _, mode in ipairs(type(action.mode) == "table" and action.mode or { action.mode }) do
@@ -333,7 +345,7 @@ function M.set(buf, state)
   if options.mouse then
     for _, m in ipairs(mouse) do
       map(m[1], m[2], function()
-        m[4](state)
+        drawing(state, m[4])
       end, m[3])
     end
     map("n", "<LeftDrag>", "<C-v><LeftDrag>", "Select block")

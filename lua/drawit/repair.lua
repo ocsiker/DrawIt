@@ -1,4 +1,4 @@
--- Repairing drawings: sides pushed out of place by typing, gaps, and stray
+-- Repairing drawings: sides pushed out of place by editing, gaps, and stray
 -- characters.
 local Canvas = require("drawit.canvas")
 local config = require("drawit.config")
@@ -50,7 +50,7 @@ local function align(canvas, row, from, to)
   return from - to - remove
 end
 
--- typing ---------------------------------------------------------------------
+-- editing --------------------------------------------------------------------
 
 local function snapshot_canvas(text)
   local canvas = Canvas.new()
@@ -60,62 +60,133 @@ local function snapshot_canvas(text)
   return canvas
 end
 
--- What was typed on a row: the first column after it that belongs to a line
--- crossing the row, before and after typing.
+-- Whether a line that crosses a row goes through a cell.
+local function crosses(canvas, row, col)
+  local found = lines.connections(canvas, row, col)
+  return found.up ~= nil or found.down ~= nil
+end
+
+local function verticals(canvas, row)
+  local cols = {}
+  for col = 1, #canvas:row(row) do
+    if is_vertical(canvas, row, col) then
+      cols[#cols + 1] = col
+    end
+  end
+  return cols
+end
+
+-- The first line crossing a row that is not in the column where it was before
+-- the row was edited. Returns both columns.
 local function pushed(old, new, row)
-  local before, after = old:row(row), new:row(row)
-  local prefix = 0
-  while prefix < math.min(#before, #after) and before[prefix + 1] == after[prefix + 1] do
+  local before, after = verticals(old, row), verticals(new, row)
+  if #before == #after then
+    for i, col in ipairs(before) do
+      if col ~= after[i] and crosses(old, row, col) then
+        return col, after[i]
+      end
+    end
+    return nil
+  end
+
+  -- A side was removed, or something like a side was typed. Go by the text that
+  -- follows the edit.
+  local a, b = old:row(row), new:row(row)
+  local prefix, suffix = 0, 0
+  while prefix < math.min(#a, #b) and a[prefix + 1] == b[prefix + 1] do
     prefix = prefix + 1
   end
-  local suffix = 0
-  while suffix < math.min(#before, #after) - prefix and before[#before - suffix] == after[#after - suffix] do
+  while suffix < math.min(#a, #b) - prefix and a[#a - suffix] == b[#b - suffix] do
     suffix = suffix + 1
   end
-  for col = #before - suffix + 1, #before do
-    local found = lines.connections(old, row, col)
-    if found.up or found.down then
-      return col, col + #after - #before
+  for col = #a - suffix + 1, #a do
+    if crosses(old, row, col) and #a ~= #b then
+      return col, col + #b - #a
     end
   end
 end
 
----Puts lines that cross the rows typed on back in their columns. If the text
----needs more room, the drawing gets wider.
----@param text string[] the buffer before typing
-function M.after_typing(text)
+-- Commands such as `C` and `d$` in a frame also remove its side and what is to
+-- the right of it. Puts that back.
+local function restore_end(old, new, row)
+  local before, after = old:row(row), new:row(row)
+  local prefix = 0
+  while prefix < #after and before[prefix + 1] == after[prefix + 1] do
+    prefix = prefix + 1
+  end
+  local inside, side = false, nil
+  for _, col in ipairs(verticals(old, row)) do
+    if crosses(old, row, col) then
+      if col <= prefix then
+        inside = true
+      else
+        side = side or col
+      end
+    end
+  end
+  -- If the edit starts at the side itself, it was meant to go.
+  if not inside or not side or side == prefix + 1 then
+    return
+  end
+  for col = prefix + 1, #after do
+    if is_vertical(new, row, col) then
+      return
+    end
+  end
+  while after[#after] == " " and #after >= side do
+    table.remove(after)
+  end
+  while #after < side - 1 do
+    after[#after + 1] = " "
+  end
+  if #after >= side then
+    after[#after + 1] = " "
+  end
+  for col = side, #before do
+    after[#after + 1] = before[col]
+  end
+  new.dirty[row] = true
+end
+
+---Puts lines that cross the edited rows back in their columns. If the text needs
+---more room, the drawing gets wider.
+---@param text string[] the buffer before the edit
+function M.after_edit(text)
   if #text ~= api.nvim_buf_line_count(0) then
     return
   end
   local old, new = snapshot_canvas(text), Canvas.new()
-  local current = api.nvim_buf_get_lines(0, 0, -1, false)
-  local late = {}
-  for row, line in ipairs(current) do
+  local edited = {}
+  for row, line in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
     if line ~= text[row] then
-      local from, to = pushed(old, new, row)
-      if from and from ~= to then
-        local excess = align(new, row, to, from)
-        if excess > 0 then
-          late[#late + 1] = { row = row, col = from, excess = excess }
-        end
-      end
+      edited[#edited + 1] = row
+      restore_end(old, new, row)
     end
   end
 
-  if #late > 0 then
-    -- Several rows are typed on at once only with a block insert.
-    local col, most, skip = late[1].col, 0, {}
-    for _, l in ipairs(late) do
-      if l.col == col then
-        most = math.max(most, l.excess)
-        skip[l.row] = l.excess
+  -- Every pass puts one side of each row in place, or makes room for it.
+  for _ = 1, 100 do
+    local col, most, late, moved = nil, 0, {}, false
+    for _, row in ipairs(edited) do
+      local from, to = pushed(old, new, row)
+      if from then
+        local excess = align(new, row, to, from)
+        moved = true
+        if excess > 0 and (not col or from == col) then
+          col, late[row], most = from, excess, math.max(most, excess)
+        end
       end
     end
-    for row, excess in pairs(skip) do
-      lines.insert_cells(new, row, col + excess, most - excess)
+    if col then
+      -- `old` gets wider too, because it says where the sides have to be.
+      surround.insert_columns(new, { row0 = next(late), row1 = next(late) }, col, most, old, late)
+      local row = next(late)
+      surround.insert_columns(old, { row0 = row, row1 = row }, col, most, nil, {})
+    elseif not moved then
+      break
     end
-    surround.insert_columns(new, { row0 = late[1].row, row1 = late[1].row }, col, most, old, skip)
   end
+
   if next(new.dirty) then
     local row, column = Canvas.cursor()
     pcall(vim.cmd.undojoin)

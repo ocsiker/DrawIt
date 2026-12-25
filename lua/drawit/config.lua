@@ -21,7 +21,7 @@ M.defaults = {
   -- (arrows, <S-Up>, ...) work in insert mode.
   insert_mode = false,
 
-  -- When you leave insert mode, put lines that typing has pushed aside back in
+  -- After an edit in insert or normal mode, put lines that it has moved back in
   -- their columns, and widen the drawing if the text needs more room.
   auto_align = true,
 

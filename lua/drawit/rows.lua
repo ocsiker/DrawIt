@@ -73,8 +73,40 @@ local function default_enter()
   return "\r"
 end
 
----For an expression mapping of <CR>: opens a row below if lines cross it and no
----text would have to move down with the cursor.
+---Moves the text between a column and the next line to a new row below.
+---@param col integer
+function M.split(col)
+  local row = vim.fn.line(".")
+  local canvas = Canvas.new()
+  local rest = {}
+  local c = col
+  while c <= #canvas:row(row) and not lines.is_line(canvas, row, c) do
+    rest[#rest + 1] = canvas:get(row, c)
+    c = c + 1
+  end
+  local text = vim.trim(table.concat(rest))
+  local target = text_start(canvas, row, col) or col
+  for i = col, c - 1 do
+    canvas:set(row, i, " ")
+  end
+  lines.insert_rows(canvas, row, 1)
+  while lines.is_line(canvas, row + 1, target) do
+    target = target + 2
+  end
+  local at = target
+  for _, char in ipairs(Canvas.parse(text)) do
+    if char ~= "" then
+      canvas:set(row + 1, at, char)
+      at = at + vim.fn.strdisplaywidth(char)
+    end
+  end
+  canvas:commit()
+  Canvas.set_cursor(row + 1, target)
+  vim.cmd.startinsert()
+end
+
+---For an expression mapping of <CR>: opens a row below if lines cross it. Text in
+---the frame after the cursor moves down.
 ---@return string keys
 function M.enter()
   local row, col = Canvas.cursor()
@@ -88,9 +120,10 @@ function M.enter()
         splits = true
       end
     end
-    if not splits then
-      return vim.keycode("<Esc><Cmd>lua require('drawit.rows').open(false)<CR>")
+    if splits then
+      return vim.keycode(("<Esc><Cmd>lua require('drawit.rows').split(%d)<CR>"):format(col))
     end
+    return vim.keycode("<Esc><Cmd>lua require('drawit.rows').open(false)<CR>")
   end
   return default_enter()
 end
