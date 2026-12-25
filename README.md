@@ -39,6 +39,7 @@ If DrawIt starts with "single lines" and you want `+--+`, your config still has
 2. Draw a line with `H` `J` `K` `L` or the arrow keys. `10L` draws 10 cells.
 3. Draw a box: press `<C-v>`, select an area, then press `\b`.
 4. Put a box around text you already have: move onto it and press `\s`.
+   For a box with a title, press `\S` on blank space and type `User | id | name`.
 5. Erase a line: move onto it and press `\x`.
 6. Connect two boxes: in one of them press `\a`, then the letter shown on the other.
 7. Forgot a key? `\?` lists them all.
@@ -130,6 +131,50 @@ nginx           \s  →     │ nginx      │
 Select something first to choose what goes in the box, such as one word of a
 sentence. If the text is already in a frame that is too tight, that frame gets
 wider and taller.
+
+### Boxes with a title
+
+`\S` makes a box with a title, such as a table of a database. On blank space it asks for
+the title and the rows, for example `User | id | name`:
+
+```
++------+
+| User |
++------+
+| id   |
+| name |
++------+
+```
+
+On text it draws the box around it, with the first row as the title. In a box, it
+adds the line below the first row. The other keys treat it as one box: `\a` connects
+it, `\m` moves it, `\d` erases it, and `o` adds a row. A line that you draw across a box
+yourself, from side to side, works the same way.
+
+`\k` marks the row at the cursor as a foreign key and `\K` as a primary key. Pressing the
+key again removes the mark, and a row can have both. The box gets wider if it has to:
+
+```
++---------+                +------------+
+| Order   |                | Order      |
++---------+                +------------+
+| id      |   \K, \k  →   | id PK      |
+| user_id |                | user_id FK |
++---------+                +------------+
+```
+
+`\=` lines up the rows below the title: names, types, and `PK` or `FK`. Write a row as
+`name type`, and press `\=` again after you change one:
+
+```
++----------------+           +--------------------+
+| Order          |           | Order              |
++----------------+           +--------------------+
+| id int PK      |   \=  →   | id      int     PK |
+| user_id int FK |           | user_id int     FK |
+| note varchar   |           | note    varchar    |
++----------------+           +--------------------+
+```
 
 ## Adding rows
 
@@ -290,6 +335,10 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>t` | text at the ends and in the middle of a line |
 | `<localleader>e` | move the start or end of a line along its box |
 | `<localleader>s` | box around the text at the cursor |
+| `<localleader>S` | box with a title: new, from the text or from the box at the cursor |
+| `<localleader>k` | mark the row at the cursor as a foreign key (`FK`), or remove the mark |
+| `<localleader>K` | same for a primary key (`PK`) |
+| `<localleader>=` | line up names, types and keys in the box at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
 | `o` `O` | add a row below or above; lines that cross it are continued |
@@ -322,6 +371,7 @@ Select with `<C-v>` or by dragging the mouse, then:
 | Key | Action |
 | --- | --- |
 | `<localleader>s` | box around the selected text |
+| `<localleader>S` | same, with the first row as title |
 | `<localleader>m` | move the selection |
 | `<localleader>x` | erase the selected lines, keep text |
 | `<localleader>b` | box |

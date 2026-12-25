@@ -28,6 +28,7 @@ local sections = {
     { "line and arrow   %s", "line_other", "arrow_other" },
     { "ellipse", "ellipse" },
     { "box around the selected text", "surround" },
+    { "the same, first row is the title", "titled_box" },
     { "erase the selected lines, keep text", "erase_line" },
     { "move the selection", "move" },
   },
@@ -40,6 +41,9 @@ local sections = {
   {
     "Change",
     { "box around the text at the cursor", "surround" },
+    { "box with a title, new or from text or a box", "titled_box" },
+    { "mark a row in a box as foreign, primary key", "foreign_key", "primary_key" },
+    { "line up names, types and keys in a box", "align_columns" },
     { "move the frame at the cursor", "move" },
     { "erase the line at the cursor", "erase_line" },
     { "erase everything connected to it", "erase_figure" },

@@ -195,6 +195,34 @@ direct, sloped line. With `connectors` set to "direct" it is the reverse.
 Rows and blanks are added if the box needs room. A frame around the text that is
 too tight gets wider and taller.
 
+							*drawit-titled*
+<localleader>S		Make a box with a title: a row, a line below it, and
+			the content.
+			- On blank space, ask for "title | row | row ..." and
+			  draw the box at the cursor, or below that if
+			  something is in the way.
+			- On text, draw a box around it. The first row is the
+			  title.
+			- In a box, draw the line below its first row of text.
+{Visual}<localleader>S	Draw a box with a title around the selected text.
+
+A box with one or more lines across it is one box for the other keys. The cells of
+a table with more than one column are boxes of their own.
+
+							*drawit-keys*
+<localleader>k		Mark the row at the cursor as a foreign key: put "FK"
+			after its text, or remove it if it is there. The box
+			gets wider if it has to. Not for the title.
+<localleader>K		The same for a primary key, "PK". A row can have both.
+
+							*drawit-columns*
+<localleader>=		Line up the rows of the box at the cursor: the first
+			word is the name, "PK" and "FK" at the end are marks,
+			and what is between them is the type. The title stays
+			as it is. The box gets wider if it has to. Marks that
+			are added or removed later stay lined up; press it
+			again after typing.
+
 							*drawit-move*
 <localleader>m		Move the frame around the cursor with everything in
 			it. Lines that lead to it follow, with their arrowheads
@@ -264,7 +292,8 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
 		  toggle_erase erase_line erase_figure erase_box
-		  erase_frame surround move move_end
+		  erase_frame surround titled_box move move_end
+		  foreign_key primary_key align_columns
 		  label fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
 		  jump next_box prev_box next_line prev_line

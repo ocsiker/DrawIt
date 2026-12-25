@@ -136,8 +136,7 @@ function M.find_way(canvas, boxes, from, to, old)
     for _, wall in ipairs(walls) do
       local box = wall.box
       if inside(box, row, col) then
-        local on_side = row == box.row0 or row == box.row1 or col == box.col0 or col == box.col1
-        if wall.solid or on_side then
+        if wall.solid or links.is_side(box, row, col) then
           return true
         end
       end

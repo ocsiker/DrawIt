@@ -80,6 +80,9 @@ M.defaults = {
     stop = "<localleader>q",
     label = "<localleader>t", -- text on a line
     move_end = "<localleader>e", -- where a line starts or ends on its box
+    foreign_key = "<localleader>k", -- "FK" after the text of a row in a box
+    primary_key = "<localleader>K", -- "PK"
+    align_columns = "<localleader>=", -- names, types and keys in a box
     help = "<localleader>?",
     jump = "<localleader><localleader>",
     next_box = "]]",
@@ -90,6 +93,7 @@ M.defaults = {
     -- normal and visual mode
     erase_line = "<localleader>x",
     surround = "<localleader>s",
+    titled_box = "<localleader>S", -- a title, a line and rows below it
     move = "<localleader>m",
 
     -- insert mode
