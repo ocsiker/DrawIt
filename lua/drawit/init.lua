@@ -1,0 +1,207 @@
+local config = require("drawit.config")
+
+local api = vim.api
+local M = {}
+
+---@class drawit.State
+---@field mode drawit.Mode
+---@field erase boolean
+---@field brush string register painted with shift + left mouse button
+---@field maps table mappings to undo, see keymaps.lua
+---@field drag? drawit.Drag
+---@field virtualedit? string the value found when drawing started
+---@field window? { win: integer, virtualedit: string }
+
+---@type table<integer, drawit.State> by buffer
+local states = {}
+
+local group = api.nvim_create_augroup("drawit", { clear = true })
+
+local function echo(message)
+  api.nvim_echo({ { message } }, false, {})
+end
+
+local function current()
+  return states[api.nvim_get_current_buf()]
+end
+
+---Text for a statusline; empty when DrawIt is off in the current buffer.
+---@return string
+function M.status()
+  local state = current()
+  if not state then
+    return ""
+  end
+  return state.erase and "DRAW: [ERASE]" or "DRAW: [ON]"
+end
+
+---Whether DrawIt is on in the current buffer.
+---@return boolean
+function M.is_active()
+  return current() ~= nil
+end
+
+local function update_status()
+  vim.g.DrawItState = M.status()
+  vim.cmd.redrawstatus()
+end
+
+-- 'virtualedit' belongs to the window, so it is set only while the cursor is in
+-- a buffer that is being drawn in.
+local function enter(state)
+  if not state.window then
+    local win = api.nvim_get_current_win()
+    local scope = { scope = "local", win = win }
+    local value = api.nvim_get_option_value("virtualedit", scope)
+    if not state.virtualedit then
+      state.virtualedit = value
+    elseif value == "all" then
+      -- A split of the drawing window has copied our setting.
+      value = state.virtualedit
+    end
+    state.window = { win = win, virtualedit = value }
+    api.nvim_set_option_value("virtualedit", "all", scope)
+  end
+end
+
+local function leave(state)
+  local window = state.window
+  state.window = nil
+  if window and api.nvim_win_is_valid(window.win) then
+    api.nvim_set_option_value("virtualedit", window.virtualedit, { scope = "local", win = window.win })
+  end
+end
+
+---@param opts? drawit.Config
+function M.setup(opts)
+  config.setup(opts)
+end
+
+---Starts drawing in the current buffer, or changes the mode if already started.
+---@param mode? string "ascii", "single" or "double"
+function M.start(mode)
+  local buf = api.nvim_get_current_buf()
+  if mode and mode ~= "" then
+    local name = config.normalize_mode(mode)
+    if not name then
+      vim.notify(("DrawIt: unknown mode %q"):format(mode), vim.log.levels.ERROR)
+      return
+    end
+    mode = name
+  else
+    mode = nil
+  end
+
+  local state = states[buf]
+  if state then
+    state.mode = mode or state.mode
+    echo(("[DrawIt] %s"):format(state.mode))
+    return
+  end
+  if not vim.bo[buf].modifiable then
+    vim.notify("DrawIt: this buffer is not modifiable", vim.log.levels.ERROR)
+    return
+  end
+
+  state = { mode = mode or config.options.mode, erase = false, brush = "a", maps = {} }
+  states[buf] = state
+  enter(state)
+
+  local keymaps = require("drawit.keymaps")
+  keymaps.set(buf, state)
+  api.nvim_buf_create_user_command(buf, "SetBrush", function(args)
+    M.set_brush(args.args, args.range > 0)
+  end, { nargs = 1, range = true, desc = "DrawIt: set the brush register" })
+
+  api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+    group = group,
+    buffer = buf,
+    callback = function()
+      enter(state)
+      update_status()
+    end,
+  })
+  api.nvim_create_autocmd({ "BufLeave", "WinLeave" }, {
+    group = group,
+    buffer = buf,
+    callback = function()
+      leave(state)
+      vim.g.DrawItState = ""
+    end,
+  })
+  api.nvim_create_autocmd("LspAttach", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      -- Other LspAttach handlers may map K and friends; run after them.
+      vim.schedule(function()
+        if states[buf] == state then
+          keymaps.set(buf, state)
+        end
+      end)
+    end,
+  })
+  api.nvim_create_autocmd("BufWipeout", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      states[buf] = nil
+    end,
+  })
+
+  update_status()
+  echo("[DrawIt]")
+end
+
+---Stops drawing in the current buffer and restores options and mappings.
+function M.stop()
+  local buf = api.nvim_get_current_buf()
+  local state = states[buf]
+  if state then
+    states[buf] = nil
+    api.nvim_clear_autocmds({ group = group, buffer = buf })
+    require("drawit.keymaps").del(buf, state)
+    api.nvim_buf_del_user_command(buf, "SetBrush")
+    leave(state)
+    update_status()
+  end
+  echo("[DrawIt off]")
+end
+
+---@param mode? string
+function M.toggle(mode)
+  if current() then
+    M.stop()
+  else
+    M.start(mode)
+  end
+end
+
+function M.toggle_erase()
+  local state = current()
+  if state then
+    state.erase = not state.erase
+    update_status()
+    echo(state.erase and "[DrawIt erase]" or "[DrawIt]")
+  end
+end
+
+---Selects the register that shift + left mouse button paints with.
+---@param register string a letter
+---@param yank? boolean also yank the last visual selection into it
+function M.set_brush(register, yank)
+  local state = current()
+  if not state then
+    return
+  end
+  if not register:match("^%a$") then
+    vim.notify("DrawIt: a brush is a register from a to z", vim.log.levels.ERROR)
+    return
+  end
+  state.brush = register:lower()
+  if yank then
+    vim.cmd.normal({ 'gv"' .. state.brush .. "y", bang = true })
+  end
+end
+
+return M
