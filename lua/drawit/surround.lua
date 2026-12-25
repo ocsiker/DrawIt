@@ -1,5 +1,6 @@
 -- Drawing a box around text, making room for it if needed.
 local Canvas = require("drawit.canvas")
+local glyphs = require("drawit.glyphs")
 local lines = require("drawit.lines")
 local shapes = require("drawit.shapes")
 
@@ -35,6 +36,12 @@ local function closest(canvas, row, col)
   end
 end
 
+-- Whether text is the label of a horizontal line, such as the title of a frame.
+local function is_label(canvas, row, first, last)
+  return lines.is_line(canvas, row, first - 1) and glyphs.arms(canvas:get(row, first - 1))[2] > 0
+    or lines.is_line(canvas, row, last + 1) and glyphs.arms(canvas:get(row, last + 1))[4] > 0
+end
+
 -- The block of text at the cursor: the phrase it is on, and the phrases above
 -- and below that overlap it.
 local function text_block(canvas)
@@ -51,7 +58,7 @@ local function text_block(canvas)
     local r, c = unpack(table.remove(stack))
     local first, last = phrase(canvas, r, c)
     local key = r .. ":" .. first
-    if not seen[key] then
+    if not seen[key] and (r == row or not is_label(canvas, r, first, last)) then
       seen[key] = true
       block.row0, block.row1 = math.min(block.row0, r), math.max(block.row1, r)
       block.col0, block.col1 = math.min(block.col0, first), math.max(block.col1, last)
@@ -102,39 +109,27 @@ local function missing(canvas, block, edge, step)
       blanks = blanks + 1
     end
     local obstacle = edge + step * (blanks + 1)
-    local need = obstacle >= 1 and is_text(canvas, row, obstacle) and 3 or 2
+    local need = 2
+    if obstacle >= 1 and canvas:get(row, obstacle) ~= " " and (blanks < 2 or is_text(canvas, row, obstacle)) then
+      need = 3
+    end
     most = math.max(most, need - blanks)
   end
   return most
 end
 
-local function insert_cells(canvas, row, col, count)
-  local cells = canvas:row(row)
-  if col > #cells then
+-- Inserts blanks before a column in the rows of a block. If that would move
+-- lines, the rows of the whole drawing move, so that it stays in one piece.
+local function insert_columns(canvas, block, col, count)
+  if count < 1 then
     return
   end
-  for _ = 1, count do
-    table.insert(cells, col, " ")
-  end
-  canvas.dirty[row] = true
-end
-
--- Makes room on the left and right. Returns false if that would tear a drawing.
-local function widen(canvas, block)
-  local left = missing(canvas, block, block.col0, -1)
-  local right = missing(canvas, block, block.col1, 1)
-  local row0, row1, at = block.row0, block.row1, block.col0
-
-  local torn = false
+  local row0, row1 = block.row0, block.row1
+  local moves_lines = false
   for row = row0, row1 do
-    torn = torn or left > 0 and has_line(canvas, row, block.col0) or right > 0 and has_line(canvas, row, block.col1 + 1)
+    moves_lines = moves_lines or has_line(canvas, row, col)
   end
-  if torn then
-    -- At the left margin, everything that hangs together can move instead.
-    if right > 0 or block.col0 > 2 then
-      return false
-    end
-    at = 1
+  if moves_lines then
     while row0 > 1 and #canvas:row(row0 - 1) > 0 do
       row0 = row0 - 1
     end
@@ -142,19 +137,33 @@ local function widen(canvas, block)
       row1 = row1 + 1
     end
   end
+  -- Find all places first: whether something is a line depends on other rows.
+  local places = {}
+  for row = row0, row1 do
+    local at = col
+    if row < block.row0 or row > block.row1 then
+      if not has_line(canvas, row, 1) then
+        at = nil
+      elseif is_text(canvas, row, col) or is_text(canvas, row, col - 1) and is_text(canvas, row, col + 1) then
+        -- Do not split words.
+        local _, last = phrase(canvas, row, is_text(canvas, row, col) and col or col - 1)
+        at = last + 1
+      end
+    end
+    places[row] = at
+  end
+  for row, at in pairs(places) do
+    lines.insert_cells(canvas, row, at, count)
+  end
+end
 
-  if right > 0 then
-    for row = row0, row1 do
-      insert_cells(canvas, row, block.col1 + 1, right)
-    end
-  end
-  if left > 0 then
-    for row = row0, row1 do
-      insert_cells(canvas, row, at, left)
-    end
-  end
+-- Makes room on the left and right.
+local function widen(canvas, block)
+  local left = missing(canvas, block, block.col0, -1)
+  local right = missing(canvas, block, block.col1, 1)
+  insert_columns(canvas, block, block.col1 + 1, right)
+  insert_columns(canvas, block, block.col0, left)
   block.col0, block.col1 = block.col0 + left, block.col1 + left
-  return true
 end
 
 local function is_free(canvas, row, block)
@@ -184,9 +193,7 @@ function M.surround(region, state)
   if not block then
     return "there is no text to surround"
   end
-  if not widen(canvas, block) then
-    return "there is no room for a box, the lines beside the text are too close"
-  end
+  widen(canvas, block)
   if not is_free(canvas, block.row1 + 1, block) then
     lines.insert_rows(canvas, block.row1, 1)
   end

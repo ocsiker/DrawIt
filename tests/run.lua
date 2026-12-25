@@ -367,9 +367,23 @@ test("surround keeps vertical lines whole when it adds rows", function()
   )
 end)
 
-test("surround refuses to tear a drawing", function()
-  local content = { "┌────┐", "│ ab │", "└────┘" }
-  eq(content, on(content, "2G3|\\s"))
+test("surround widens a frame that is too tight", function()
+  eq(
+    { "┌──────────┐", "│ ┌──────┐ │", "│ │ ab   │ │", "│ │ cdef │ │", "│ └──────┘ │", "└──────────┘" },
+    on({ "┌──────┐", "│ ab   │", "│ cdef │", "└──────┘" }, "2G3|\\s")
+  )
+  drawit.stop()
+  eq(
+    { "title", "+---------+   +-+", "| +-----+ |   | |", "| | abc | +-->| |", "| +-----+ |   | |", "+---------+   +-+" },
+    on({ "title", "+-----+   +-+", "| abc +-->| |", "+-----+   +-+" }, "3G3|\\s", "ascii")
+  )
+end)
+
+test("surround does not split words above", function()
+  eq(
+    { "+-long name----+", "| +-----+      |", "| | abc |      |", "| +-----+      |", "+--------------+" },
+    on({ "+-long name--+", "| abc        |", "+------------+" }, "2G3|\\s", "ascii")
+  )
 end)
 
 test("a new box can be erased again", function()
@@ -404,6 +418,62 @@ test("inserted rows do not extend corners or text", function()
   eq({ "+--+", "", "abcd" }, on({ "+--+", "abcd" }, "1\\c", "ascii"))
   drawit.stop()
   eq({ "a|b", "", "a/b" }, on({ "a|b", "a/b" }, "1\\c", "ascii"))
+end)
+
+-- opening rows ---------------------------------------------------------------
+
+local small = { "┌──────┐", "│ ab   │", "└──────┘" }
+
+test("o and O continue lines and keep the sides in place", function()
+  eq({ "┌──────┐", "│ ab   │", "│ cd   │", "└──────┘" }, on(small, "2G3|ocd<Esc>"))
+  drawit.stop()
+  eq({ "┌──────┐", "│ cd   │", "│ ab   │", "└──────┘" }, on(small, "2G4|Ocd<Esc>"))
+  drawit.stop()
+  eq({ "a", "  b", "c" }, on({ "a", "c" }, "o  b<Esc>"))
+end)
+
+test("enter continues lines", function()
+  eq({ "┌──────┐", "│ ab   │", "│ cd   │", "│ ef   │", "└──────┘" }, on(small, "2G4|a<CR>cd<CR>ef<Esc>"))
+  drawit.stop()
+  eq({ "ab", "cd" }, on({ "abcd" }, "la<CR><Esc>"))
+end)
+
+test("repair closes gaps", function()
+  eq(
+    { "┌───┐ │", "│   │ │", "│   │ │", "└───┘ v" },
+    on({ "┌───┐ │", "", "│   │ │", "└───┘ v" }, "2G\\j")
+  )
+  drawit.stop()
+  eq({ "+-+", "| |", "| |", "+-+", "", "+-+", "+-+" }, on({ "+-+", "| |", "", "+-+", "", "+-+", "+-+" }, "3G\\j", "ascii"))
+  drawit.stop()
+  eq(
+    { "+---+  +-+", "| a +->| |", "|   |  | |", "| x |  | |", "+---+  +-+" },
+    on({ "+---+  +-+", "| a +->| |", "", "| x |  | |", "+---+  +-+" }, "3G\\j", "ascii")
+  )
+  drawit.stop()
+  local stacked = { "+-+", "| |", "+-+", "", "+-+", "| |", "+-+" }
+  eq(stacked, on(stacked, "4G\\j", "ascii"))
+end)
+
+test("toggle key", function()
+  drawit.setup({ toggle_key = "gz" })
+  keys("gz")
+  eq(true, drawit.is_active())
+  keys("gz")
+  eq(false, drawit.is_active())
+  local toggle
+  _G.Snacks = { toggle = function(opts)
+    toggle = opts
+    return { map = function(_, lhs) toggle.lhs = lhs end }
+  end }
+  drawit.setup({ toggle_key = "gz" })
+  _G.Snacks = nil
+  eq("gz", toggle.lhs)
+  toggle.set(true)
+  eq(true, toggle.get())
+  toggle.set(false)
+  eq(false, toggle.get())
+  vim.keymap.del("n", "gz")
 end)
 
 -- moving frames --------------------------------------------------------------

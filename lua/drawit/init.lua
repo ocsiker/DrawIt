@@ -1,4 +1,5 @@
 local config = require("drawit.config")
+local notify = require("drawit.notify")
 
 local api = vim.api
 local M = {}
@@ -16,10 +17,6 @@ local M = {}
 local states = {}
 
 local group = api.nvim_create_augroup("drawit", { clear = true })
-
-local function echo(message)
-  api.nvim_echo({ { message } }, false, {})
-end
 
 local function current()
   return states[api.nvim_get_current_buf()]
@@ -75,6 +72,32 @@ end
 ---@param opts? drawit.Config
 function M.setup(opts)
   config.setup(opts)
+  local key = config.options.toggle_key
+  if not key then
+    return
+  end
+  local snacks = rawget(_G, "Snacks")
+  if snacks and snacks.toggle then
+    snacks
+      .toggle({
+        id = "drawit",
+        name = "DrawIt",
+        get = M.is_active,
+        set = function(on)
+          if on then
+            M.start()
+          else
+            M.stop()
+          end
+        end,
+        notify = false,
+      })
+      :map(key)
+  else
+    vim.keymap.set("n", key, function()
+      M.toggle()
+    end, { desc = "Toggle DrawIt" })
+  end
 end
 
 ---Starts drawing in the current buffer, or changes the mode if already started.
@@ -84,7 +107,7 @@ function M.start(mode)
   if mode and mode ~= "" then
     local name = config.normalize_mode(mode)
     if not name then
-      vim.notify(("DrawIt: unknown mode %q"):format(mode), vim.log.levels.ERROR)
+      notify.error(("unknown mode %q"):format(mode))
       return
     end
     mode = name
@@ -95,11 +118,11 @@ function M.start(mode)
   local state = states[buf]
   if state then
     state.mode = mode or state.mode
-    echo(("[DrawIt] %s"):format(state.mode))
+    notify.state("on (" .. state.mode .. " lines)")
     return
   end
   if not vim.bo[buf].modifiable then
-    vim.notify("DrawIt: this buffer is not modifiable", vim.log.levels.ERROR)
+    notify.error("this buffer is not modifiable")
     return
   end
 
@@ -150,7 +173,7 @@ function M.start(mode)
   })
 
   update_status()
-  echo("[DrawIt]")
+  notify.state("on (" .. state.mode .. " lines)")
 end
 
 ---Stops drawing in the current buffer and restores options and mappings.
@@ -165,7 +188,7 @@ function M.stop()
     leave(state)
     update_status()
   end
-  echo("[DrawIt off]")
+  notify.state("off")
 end
 
 ---@param mode? string
@@ -182,7 +205,7 @@ function M.toggle_erase()
   if state then
     state.erase = not state.erase
     update_status()
-    echo(state.erase and "[DrawIt erase]" or "[DrawIt]")
+    notify.state(state.erase and "erasing" or "on (" .. state.mode .. " lines)")
   end
 end
 
@@ -195,7 +218,7 @@ function M.set_brush(register, yank)
     return
   end
   if not register:match("^%a$") then
-    vim.notify("DrawIt: a brush is a register from a to z", vim.log.levels.ERROR)
+    notify.error("a brush is a register from a to z")
     return
   end
   state.brush = register:lower()

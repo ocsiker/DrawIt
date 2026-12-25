@@ -19,15 +19,16 @@ With LazyVim or lazy.nvim, create `lua/plugins/drawit.lua`:
 ```lua
 return {
   "ocsiker/DrawIt",
-  cmd = { "DrawIt", "DIstart", "DIstop", "DInrml", "DIsngl", "DIdbl" },
-  keys = {
-    { "<leader>uo", "<cmd>DrawIt toggle<cr>", desc = "Toggle DrawIt" },
-  },
+  event = "VeryLazy",
   opts = {
+    toggle_key = "<leader>uo",
     mode = "ascii", -- line style: "ascii" (default), "single" or "double"
   },
 }
 ```
+
+In LazyVim, `<leader>u` then shows "Enable DrawIt" or "Disable DrawIt" depending on
+the state of the current buffer, and a notification tells you about each change.
 
 ## Quick start
 
@@ -51,8 +52,24 @@ nginx           \s  →     │ nginx      │
 ```
 
 Select something first to choose what goes in the box, such as one word of a
-sentence. If making room would tear a drawing apart, nothing changes and you get
-a message.
+sentence. If the text is already in a frame that is too tight, that frame gets
+wider and taller.
+
+## Adding rows
+
+While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross the
+new row. You then type in replace mode, so the sides of the frame stay where they
+are. Where nothing crosses the row, these keys work as always.
+
+If a drawing already has a gap, put the cursor on the empty row and press `\j`:
+
+```
++-----+              +-----+
+|     |              |     |
+             \j →    |     |
+|     |              |     |
++-----+              +-----+
+```
 
 ## Moving a frame
 
@@ -113,12 +130,14 @@ different styles join:
         ║
 ```
 
-To switch with a key, add your own to `keys` in the spec above:
+To switch with a key, add your own to the spec above:
 
 ```lua
-{ "<leader>u1", "<cmd>DInrml<cr>", desc = "DrawIt: ascii lines" },
-{ "<leader>u2", "<cmd>DIsngl<cr>", desc = "DrawIt: single lines" },
-{ "<leader>u3", "<cmd>DIdbl<cr>", desc = "DrawIt: double lines" },
+keys = {
+  { "<leader>u1", "<cmd>DInrml<cr>", desc = "DrawIt: ascii lines" },
+  { "<leader>u2", "<cmd>DIsngl<cr>", desc = "DrawIt: single lines" },
+  { "<leader>u3", "<cmd>DIdbl<cr>", desc = "DrawIt: double lines" },
+},
 ```
 
 You can also choose the characters of the `ascii` style:
@@ -134,7 +153,8 @@ opts = {
 
 These keys exist only while DrawIt is on, only in that buffer, and show up in
 which-key. Mappings they replace, such as `H`, `L` and `K` in LazyVim, come back
-when you stop. `<localleader>` is `\` in LazyVim and in Neovim's defaults.
+when you stop. `<localleader>` is `\` in LazyVim and in
+Neovim's defaults; if you changed it, use your key instead of `\`.
 
 | Key | Action |
 | --- | --- |
@@ -149,6 +169,8 @@ when you stop. `<localleader>` is `\` in LazyVim and in Neovim's defaults.
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
+| `o` `O` | add a row below or above; lines that cross it are continued |
+| `<localleader>j` | close gaps in vertical lines on this row |
 | `<localleader>c` | add blank lines below; lines and frames that cross them are continued |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
 | `<localleader>r{reg}` | same, but blanks replace what is below them |
@@ -216,6 +238,7 @@ To show the state in lualine (`vim.g.DrawItState` still works too):
 - Vim is no longer supported.
 - Keys that were on `<leader>` are on `<localleader>`, because `<leader>` is
   space in LazyVim and its groups use the same letters. Box is `b` again.
+- There is no default toggle key; set `toggle_key`.
 - Erasing is toggled with `<BS>` instead of `<Space>`, which is the leader.
 - `g:drawit_mode`, `g:drawit_insertmode` and `SetDrawIt()` are replaced by the
   options `mode`, `insert_mode` and `chars`.

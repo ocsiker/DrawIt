@@ -3,6 +3,7 @@ local Canvas = require("drawit.canvas")
 local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
 local lines = require("drawit.lines")
+local notify = require("drawit.notify")
 
 local api, fn = vim.api, vim.fn
 local M = {}
@@ -268,14 +269,16 @@ function M.interactive(region)
   local drag = M.lift(r, { opaque = not region, frame = not region })
   M.to(drag, r.row0, r.col0)
   Canvas.set_cursor(cursor_row, cursor_col)
-  api.nvim_echo({ { "hjkl move, Enter done, Esc cancel" } }, false, {})
+  notify.state("move: hjkl, Enter = done, Esc = cancel")
 
   local count = ""
+  local cancelled = false
   while true do
     vim.cmd.redraw()
     local ok, key = pcall(fn.getcharstr)
     if not ok or key == "\27" or key == "\3" then
       M.cancel(drag)
+      cancelled = true
       Canvas.set_cursor(cursor_row, cursor_col)
       break
     elseif key == "\r" then
@@ -294,7 +297,7 @@ function M.interactive(region)
       count = ""
     end
   end
-  api.nvim_echo({ { "[DrawIt]" } }, false, {})
+  notify.state(cancelled and "move cancelled" or "moved")
 end
 
 return M
