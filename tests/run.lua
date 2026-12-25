@@ -1932,5 +1932,168 @@ test("an arrow to a side is not a symbol", function()
   eq({ "- a -o- b", "x || y" }, on({ "- a -o- b", "x || y" }, "1G1|\\j", "ascii"))
 end)
 
+-- colors ----------------------------------------------------------------------
+
+-- What is colored: "row:text" for each group, and "row:first+width" for hidden text.
+local function colored(c)
+  local result = {}
+  local marks = c.eval("nvim_buf_get_extmarks(0, nvim_get_namespaces()['drawit-colors'], 0, -1, {'details': v:true})")
+  local content = c.lines()
+  for _, mark in ipairs(marks) do
+    local row, first, details = mark[2] + 1, mark[3], mark[4]
+    if details.hl_group then
+      local name = details.hl_group:gsub("DrawIt", "")
+      result[name] = result[name] or {}
+      table.insert(result[name], row .. ":" .. content[row]:sub(first + 1, details.end_col))
+    else
+      result.hidden = result.hidden or {}
+      table.insert(result.hidden, ("%d:%d+%d"):format(row, first, #details.virt_text[1][1]))
+    end
+  end
+  for _, places in pairs(result) do
+    table.sort(places)
+  end
+  return result
+end
+
+local pair = {
+  "+------+ 1   has   N +-------+",
+  "| User +------------>| Order |",
+  "+------+             +-------+",
+}
+local user_sides = { "1:+------+", "2:+", "2:|", "3:+------+" }
+
+test("color of the sides and the background of a box", function()
+  local c = child(pair)
+  c.input("2G3|\\Cr")
+  eq({ Red = user_sides }, colored(c))
+  c.input("\\CB")
+  eq({ Red = user_sides, BlueFill = { "1:+------+", "2:| User +", "3:+------+" } }, colored(c))
+  c.input("\\Cg")
+  eq(user_sides, colored(c).Green)
+  eq(nil, colored(c).Red)
+  -- no color with this letter
+  c.input("\\C<Esc>")
+  eq(user_sides, colored(c).Green)
+  c.input("\\Cx")
+  eq({}, colored(c))
+  eq(pair, c.lines())
+  c.close()
+end)
+
+test("color of a box with wide characters and a title", function()
+  local c = child({ "┌──────┐", "│ Đơn  │", "├──────┤", "│ 漢字 │", "└──────┘" })
+  c.input("2G3|\\CcG")
+  eq({ Cyan = { "1:┌──────┐", "2:│", "2:│", "3:├──────┤", "4:│", "4:│", "5:└──────┘" } }, colored(c))
+  c.close()
+end)
+
+test("color of the text on a line", function()
+  local texts = { "1:1", "1:N", "1:has" }
+  local c = child(pair)
+  -- on the line, and on its text
+  c.input("2G12|\\Cy")
+  eq({ Yellow = texts }, colored(c))
+  c.input("1G15|\\Cp")
+  eq({ Purple = texts }, colored(c))
+  c.input("2G12|\\t<C-u>1 | owns | N<CR>")
+  eq({ "1:1", "1:N", "1:owns" }, colored(c).Purple)
+  c.close()
+end)
+
+test("colors follow boxes and lines", function()
+  local c = child(pair)
+  c.input("2G3|\\Cr2G24|\\Cb2G12|\\Co")
+  -- more text, which moves the other box
+  c.input("2G8|iAccount<Esc>")
+  eq({ "1:+-------------+", "2:+", "2:|", "3:+-------------+" }, colored(c).Red)
+  eq({ "1:+-------+", "2:|", "2:|", "3:+-------+" }, colored(c).Blue)
+  eq({ "1:1", "1:N", "1:has" }, colored(c).Orange)
+  -- another place
+  c.input("2G35|\\m4j<CR>")
+  eq({ "5:+-------+", "6:|", "6:|", "7:+-------+" }, colored(c).Blue)
+  eq(3, #colored(c).Orange)
+  -- rows above it, and a new row in it
+  c.input("ggO<Esc>3G3|onew<Esc>")
+  eq({ "2:+-------------+", "3:|", "3:|", "4:|", "4:|", "5:+------+------+" }, colored(c).Red)
+  c.close()
+end)
+
+test("colors come back with undo, and do not go to another box", function()
+  local same = { "+---+   +---+", "| a |   | a |", "+---+   +---+" }
+  local c = child(same)
+  c.input("2G3|\\Cr\\d")
+  eq({}, colored(c))
+  c.input("u")
+  eq({ Red = { "1:+---+", "2:|", "2:|", "3:+---+" } }, colored(c))
+  c.input("2G11|\\d")
+  eq(4, #colored(c).Red)
+  c.close()
+  -- rows as many as from one box to the next
+  local column = { "+-+", "| |", "+-+", "+-+", "| |", "+-+" }
+  c = child(column)
+  c.input("2G2|\\Crgg3O<Esc>")
+  eq({ "4:+-+", "5:|", "5:|", "6:+-+" }, colored(c).Red)
+  c.close()
+end)
+
+test("text on lines can be hidden", function()
+  local c = child(pair)
+  c.input("2G3|\\T")
+  eq({ hidden = { "1:13+3", "1:19+1", "1:9+1" } }, colored(c))
+  eq(pair, c.lines())
+  c.input("\\T")
+  eq({}, colored(c))
+  -- shown again to be edited, and when the key is gone
+  c.input("2G12|\\T\\t<Esc>")
+  eq({}, colored(c))
+  c.input("\\T:DrawIt stop<CR>")
+  eq({}, colored(c))
+  c.close()
+  c = child({ "text", "----", "+---+", "| a |", "+---+" })
+  c.input("\\T")
+  eq({}, colored(c))
+  c.close()
+end)
+
+test("colors are kept with the file", function()
+  local state, file = vim.fn.tempname(), vim.fn.tempname() .. ".md"
+  local before = vim.env.XDG_STATE_HOME
+  vim.env.XDG_STATE_HOME = state
+  local function open()
+    local c = child({ "" })
+    c.input(":set noswapfile<CR>:silent edit! " .. file .. "<CR>")
+    return c
+  end
+  local ok, err = pcall(function()
+    vim.fn.writefile(pair, file)
+    local c = open()
+    c.input(":DrawIt<CR>2G3|\\Cr2G12|\\Cy")
+    local expected = colored(c)
+    eq({ "1:1", "1:N", "1:has" }, expected.Yellow)
+    c.close()
+    -- without DrawIt, and after another program has changed the file
+    c = open()
+    eq(expected, colored(c))
+    c.close()
+    vim.fn.writefile(vim.list_extend({ "# Title", "" }, pair), file)
+    c = open()
+    eq({ "3:+------+", "4:+", "4:|", "5:+------+" }, colored(c).Red)
+    eq({ "3:1", "3:N", "3:has" }, colored(c).Yellow)
+    -- not saved until the text is
+    c.input("ggdd:DrawIt<CR>3G3|\\Cg:edit!<CR>")
+    eq(4, #colored(c).Red)
+    c.input(":DrawIt<CR>4G3|\\Cx4G12|\\Cx")
+    c.close()
+    eq({}, vim.fn.glob(state .. "/**/*.json", true, true))
+  end)
+  vim.env.XDG_STATE_HOME = before
+  vim.fn.delete(state, "rf")
+  vim.fn.delete(file)
+  if not ok then
+    error(err, 0)
+  end
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 vim.cmd.cquit({ count = failed > 0 and 1 or 0, bang = true })

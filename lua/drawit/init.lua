@@ -105,6 +105,7 @@ local function watch_edits(buf, state)
       require("drawit.repair").after_edit(text)
     end
     state.settle()
+    require("drawit.colors").refresh()
   end
 
   state.settle()
@@ -282,6 +283,8 @@ function M.stop()
   local buf = api.nvim_get_current_buf()
   local state = states[buf]
   if state then
+    -- The key that shows it again is about to go.
+    require("drawit.colors").toggle_labels(false)
     states[buf] = nil
     api.nvim_clear_autocmds({ group = group, buffer = buf })
     api.nvim_del_autocmd(state.mode_autocmd)

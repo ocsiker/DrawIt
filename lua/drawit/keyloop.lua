@@ -26,6 +26,9 @@ end
 function M.run(on_step, others)
   local count = ""
   while true do
+    if M.is_idle() then
+      require("drawit.colors").preview()
+    end
     vim.cmd.redraw()
     local ok, key = pcall(vim.fn.getcharstr)
     if not ok or key == "\27" or key == "\3" then

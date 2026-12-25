@@ -166,6 +166,31 @@ lines only if it has to. If the cursor is not in a box, choose both boxes.
 			<localleader>l, or one you choose by letter. Only for
 			lines with straight parts.
 
+							*drawit-toggle-labels*
+<localleader>T		Hide the text on all lines that lead to a box, or show
+			it again. It stays in the buffer. It is shown again
+			by <localleader>t and when DrawIt stops.
+
+							*drawit-colors*
+<localleader>C{letter}	Color the box at the cursor, or the text of the line
+			there. If the cursor is on neither, choose a box by
+			letter. The colors are:
+			    r red	o orange	y yellow
+			    g green	b blue		p purple
+			    c cyan	x none
+			A small letter is for the sides of the box or for the
+			text, a capital one for the background.
+
+Colors follow their boxes and lines when the text changes, and are shown when
+DrawIt is off too. They are not in the text: they are kept in the directory
+"drawit" in stdpath("state") when the file is written, and come back when it is
+read. A copy of the file or one with another name does not have them. |u| does not
+undo a color, but brings it back with a box that was erased.
+
+The highlight groups are DrawItRed, DrawItOrange, DrawItYellow, DrawItGreen,
+DrawItBlue, DrawItPurple and DrawItCyan, and the same with "Fill" at the end for
+backgrounds.
+
 							*drawit-move-end*
 <localleader>e		Move the end of the line at the cursor that is closer
 			to it along the sides of its box. Then use:
@@ -330,7 +355,8 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  toggle_erase erase_line erase_figure erase_box
 		  erase_frame surround titled_box condition move move_end
 		  foreign_key primary_key align_columns
-		  label fill canvas repair open_below open_above enter
+		  label toggle_labels color
+		  fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
 		  jump next_box prev_box next_line prev_line
 		  box line arrow line_other arrow_other ellipse help
