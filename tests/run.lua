@@ -96,7 +96,23 @@ test("drawing left stops at the margin", function()
   eq(1, vim.fn.virtcol("."))
 end)
 
+test("E, A, D and Q stay Vim's", function()
+  start({ "one-two three" })
+  for _, key in ipairs({ "Q", "E", "A", "D" }) do
+    eq("", vim.fn.maparg(key, "n"))
+  end
+  keys("E")
+  eq(7, vim.fn.col("."))
+  keys("D")
+  eq({ "one-tw" }, lines())
+  keys("Ax<Esc>")
+  eq({ "one-twx" }, lines())
+end)
+
 test("diagonals cross", function()
+  drawit.setup({
+    keymaps = { draw_up_left = "Q", draw_up_right = "E", draw_down_left = "A", draw_down_right = "D" },
+  })
   start({ "", "", "" })
   keys("2Dk2h2l")
   vim.api.nvim_buf_set_lines(0, 0, -1, false, { "", "", "" })
