@@ -1,5 +1,6 @@
 -- Adding rows while typing, without cutting the lines that cross them.
 local Canvas = require("drawit.canvas")
+local config = require("drawit.config")
 local lines = require("drawit.lines")
 
 local M = {}
@@ -33,9 +34,29 @@ function M.crossed(row)
   return next(lines.bridges(Canvas.new(), row)) ~= nil
 end
 
+-- Adds rows, continues the lines that cross them, and puts the cursor where text
+-- starts next to `col` on `row`.
+local function add_rows(canvas, row, col, after, count)
+  local target = text_start(canvas, row, col) or col
+  lines.insert_rows(canvas, after, count)
+  while lines.is_line(canvas, after + 1, target) do
+    target = target + 2
+  end
+  return target
+end
+
+local function start_typing(row, col)
+  Canvas.set_cursor(row, col)
+  if config.options.auto_align then
+    vim.cmd.startinsert()
+  else
+    -- Without aligning afterwards, typing must not push the sides aside.
+    vim.cmd.startgreplace()
+  end
+end
+
 ---Opens a row below or above the cursor like `o` and `O`. If lines cross it, it
----continues them and starts virtual replace mode, so that typing does not push
----them aside.
+---continues them.
 ---@param above boolean
 function M.open(above)
   local row, col = Canvas.cursor()
@@ -45,14 +66,9 @@ function M.open(above)
     return
   end
   local canvas = Canvas.new()
-  local target = text_start(canvas, row, col) or col
-  lines.insert_rows(canvas, after, vim.v.count1)
-  while lines.is_line(canvas, after + 1, target) do
-    target = target + 2
-  end
+  local target = add_rows(canvas, row, col, after, vim.v.count1)
   canvas:commit()
-  Canvas.set_cursor(after + 1, target)
-  vim.cmd.startgreplace()
+  start_typing(after + 1, target)
 end
 
 -- What <CR> did before DrawIt mapped it.
@@ -73,59 +89,62 @@ local function default_enter()
   return "\r"
 end
 
----Moves the text between a column and the next line to a new row below.
----@param col integer
-function M.split(col)
+---Starts a new row in the frame, with the text after the cursor on it. This runs
+---after insert mode has ended, when the sides that typing had pushed aside are
+---back in place. So a side can now be where the cursor was.
+---@param col integer where the cursor was
+---@param anchor integer the last cell before it that is not blank
+function M.next_row(col, anchor)
   local row = vim.fn.line(".")
   local canvas = Canvas.new()
+  for c = anchor + 1, col do
+    if lines.is_line(canvas, row, c) then
+      col = math.max(anchor + 1, c - 1)
+      break
+    end
+  end
+
   local rest = {}
-  local c = col
-  while c <= #canvas:row(row) and not lines.is_line(canvas, row, c) do
+  for c = col, #canvas:row(row) do
+    if lines.is_line(canvas, row, c) then
+      break
+    end
     rest[#rest + 1] = canvas:get(row, c)
-    c = c + 1
   end
   local text = vim.trim(table.concat(rest))
-  local target = text_start(canvas, row, col) or col
-  for i = col, c - 1 do
-    canvas:set(row, i, " ")
-  end
-  lines.insert_rows(canvas, row, 1)
-  while lines.is_line(canvas, row + 1, target) do
-    target = target + 2
-  end
-  local at = target
-  for _, char in ipairs(Canvas.parse(text)) do
-    if char ~= "" then
-      canvas:set(row + 1, at, char)
-      at = at + vim.fn.strdisplaywidth(char)
+  local target = add_rows(canvas, row, col, row, 1)
+  if text ~= "" then
+    for i = 0, #rest - 1 do
+      canvas:set(row, col + i, " ")
+    end
+    local at = target
+    for _, char in ipairs(Canvas.parse(text)) do
+      if char ~= "" then
+        canvas:set(row + 1, at, char)
+        at = at + vim.fn.strdisplaywidth(char)
+      end
     end
   end
   canvas:commit()
-  Canvas.set_cursor(row + 1, target)
-  vim.cmd.startinsert()
+  start_typing(row + 1, target)
 end
 
----For an expression mapping of <CR>: opens a row below if lines cross it. Text in
----the frame after the cursor moves down.
----@return string keys
+---Does what <CR> does in insert mode: starts a new row in the frame if lines cross
+---it. This must not be an expression mapping, because those are evaluated before
+---the characters typed just before are in the text.
 function M.enter()
   local row, col = Canvas.cursor()
-  if M.crossed(row) then
-    local canvas = Canvas.new()
-    local splits = false
-    for c = col, #canvas:row(row) do
-      if lines.is_line(canvas, row, c) then
-        break
-      elseif canvas:get(row, c) ~= " " then
-        splits = true
-      end
-    end
-    if splits then
-      return vim.keycode(("<Esc><Cmd>lua require('drawit.rows').split(%d)<CR>"):format(col))
-    end
-    return vim.keycode("<Esc><Cmd>lua require('drawit.rows').open(false)<CR>")
+  if not M.crossed(row) then
+    vim.api.nvim_feedkeys(default_enter(), "in", false)
+    return
   end
-  return default_enter()
+  local canvas = Canvas.new()
+  local anchor = col - 1
+  while anchor > 0 and canvas:get(row, anchor) == " " do
+    anchor = anchor - 1
+  end
+  local keys = ("<Esc><Cmd>lua require('drawit.rows').next_row(%d, %d)<CR>"):format(col, anchor)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "in", false)
 end
 
 return M

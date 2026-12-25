@@ -733,6 +733,30 @@ test("the cells of a table get wider together", function()
   )
 end)
 
+test("enter after typing stays in the frame", function()
+  -- Typing moves the side to the right until insert mode ends. Blanks at the end
+  -- must not take the cursor to the other side of it.
+  local box = { "+-----+", "| abc |", "+-----+" }
+  for _, blanks in ipairs({ "", " ", "    " }) do
+    eq(
+      { "+--------+", "| abc de |", "| fg     |", "+--------+" },
+      edited(box, "2G5|a de" .. blanks .. "<CR>fg<Esc>")
+    )
+  end
+  eq({ "+-----+", "| a   |", "| b   |", "| c   |", "+-----+" }, edited({ "+-----+", "|     |", "+-----+" }, "2G3|ia <CR>b <CR>c<Esc>"))
+end)
+
+test("a new row that is too long does not write over the box beside it", function()
+  eq(
+    { "+----------+  +---+", "| ab       |  | x |", "| long one |  |   |", "| more     |  |   |", "| cd       |  | y |", "+----------+  +---+" },
+    edited(pair, "2G4|a<CR>long one<CR>more<Esc>")
+  )
+  eq(
+    { "+----------+  +---+", "| ab       |  | x |", "| long one |  |   |", "| cd       |  | y |", "+----------+  +---+" },
+    edited(pair, "2G4|olong one<Esc>")
+  )
+end)
+
 test("a side can still be removed", function()
   eq({ pair[1], "| ab   |  | x ", pair[3], pair[4] }, edited(pair, "2G15|x"))
   eq({ pair[1], "| ab   ", pair[3], pair[4] }, edited(pair, "2G8|d$"))
@@ -1068,6 +1092,9 @@ local function child(content)
     lines = function()
       return request("nvim_buf_get_lines", 0, 0, -1, false)
     end,
+    eval = function(expr)
+      return request("nvim_eval", expr)
+    end,
     mode = function()
       return request("nvim_get_mode").mode
     end,
@@ -1112,6 +1139,42 @@ test("mouse: shift-drag paints", function()
   c.mouse("drag", "S", 2, 5)
   c.mouse("release", "S", 2, 5)
   eq({ " oo", "    o" }, c.lines())
+  c.close()
+end)
+
+-- These depend on what is on the screen.
+test("jump by letter", function()
+  local content = {
+    "+-----+    +---+",
+    "| câu |--->| b |",
+    "+-----+    +---+",
+  }
+  for _ = 1, 30 do
+    content[#content + 1] = ""
+  end
+  vim.list_extend(content, { "+---+", "| z |", "+---+" })
+  local c = child(content)
+  local position = "line('.') .. ':' .. virtcol('.')"
+  -- The closest gets "a", and what is at the cursor gets nothing.
+  for _, step in ipairs({ { "a", "2:3" }, { "a", "2:8" }, { "s", "2:14" }, { "<Esc>", "2:14" }, { "d", "2:14" } }) do
+    c.input("\\\\" .. step[1])
+    eq(step[2], c.eval(position))
+  end
+  eq({}, c.eval("nvim_buf_get_extmarks(0, nvim_get_namespaces()['drawit-jump'], 0, -1, {})"))
+  eq(content, c.lines())
+  c.close()
+end)
+
+test("jump by two letters if there are many boxes", function()
+  local content = {}
+  for _ = 1, 6 do
+    vim.list_extend(content, { ("+-+ "):rep(6), ("|x| "):rep(6), ("+-+ "):rep(6) })
+  end
+  local c = child(content)
+  c.input("\\\\aa")
+  eq({ 2, 2 }, c.eval("[line('.'), virtcol('.')]"))
+  c.input("\\\\aa")
+  eq({ 2, 6 }, c.eval("[line('.'), virtcol('.')]"))
   c.close()
 end)
 

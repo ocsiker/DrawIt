@@ -77,6 +77,7 @@ M.defaults = {
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
     help = "<localleader>?",
+    jump = "<localleader><localleader>",
     next_box = "]]",
     prev_box = "[[",
     next_line = "]l",

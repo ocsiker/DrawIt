@@ -66,7 +66,7 @@ local function put(opaque)
   end
 end
 
----@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean, opts?: table }>
+---@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean }>
 local actions = {
   toggle_erase = {
     mode = "n",
@@ -171,7 +171,7 @@ local actions = {
       rows.open(true)
     end,
   },
-  enter = { mode = "i", desc = "New row", run = rows.enter, opts = { expr = true, replace_keycodes = false } },
+  enter = { mode = "i", desc = "New row", run = rows.enter },
   put_brush = { mode = "n", desc = "Put register, blanks transparent", run = put(false) },
   replace_brush = { mode = "n", desc = "Put register, blanks opaque", run = put(true) },
   stop = {
@@ -197,6 +197,16 @@ local actions = {
     run = visual(function(region, state)
       shapes.arrow(region, state, true)
     end),
+  },
+  jump = {
+    mode = { "n", "x" },
+    desc = "Jump to a box or line",
+    run = function()
+      local problem = jump.pick()
+      if problem then
+        notify.warn(problem)
+      end
+    end,
   },
   help = {
     mode = { "n", "x" },
@@ -312,7 +322,7 @@ end
 function M.set(buf, state)
   local options = config.options
 
-  local function map(mode, lhs, rhs, desc, opts)
+  local function map(mode, lhs, rhs, desc)
     lhs = M.expand(lhs)
     local id = mode .. lhs
     local current = vim.api.nvim_buf_call(buf, function()
@@ -323,8 +333,7 @@ function M.set(buf, state)
       return
     end
     state.maps[id] = { mode = mode, lhs = lhs, previous = mapped and current or nil }
-    opts = vim.tbl_extend("force", { buffer = buf, silent = true, nowait = true, desc = "DrawIt: " .. desc }, opts or {})
-    vim.keymap.set(mode, lhs, rhs, opts)
+    vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, nowait = true, desc = "DrawIt: " .. desc })
   end
 
   for name, keys in pairs(options.keymaps or {}) do
@@ -334,7 +343,7 @@ function M.set(buf, state)
     end
     for _, lhs in ipairs(type(keys) == "table" and keys or { keys or nil }) do
       for _, mode in ipairs(type(action.mode) == "table" and action.mode or { action.mode }) do
-        map(mode, lhs, run, action.desc, action.opts)
+        map(mode, lhs, run, action.desc)
       end
       if options.insert_mode and action.insert and lhs:match("^<.+>$") and not lhs:lower():find("leader>") then
         map("i", lhs, run, action.desc)
