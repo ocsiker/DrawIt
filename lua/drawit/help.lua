@@ -43,7 +43,7 @@ local sections = {
     "Change",
     { "box around the text at the cursor", "surround" },
     { "box with a title, new or from text or a box", "titled_box" },
-    { "box for a condition, or [?] on or off", "condition" },
+    { "box for a condition, or (?) on or off", "condition" },
     { "mark a row in a box as foreign, primary key", "foreign_key", "primary_key" },
     { "connect a foreign key, or change a relation", "relation" },
     { "line up names, types and keys in a box", "align_columns" },

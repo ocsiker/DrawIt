@@ -211,15 +211,15 @@ a table with more than one column are boxes of their own.
 
 							*drawit-condition*
 <localleader>i		Make a box for a condition ("if") in a flowchart, with
-			"[?]" in its upper side.
+			"(?)" in its upper side.
 			- On blank space, ask for the text, "text | row ...",
 			  and draw the box at the cursor, or below that if
 			  something is in the way.
 			- On text, draw a box around it.
-			- In a box, add "[?]", or remove it if it is there.
+			- In a box, add "(?)", or remove it if it is there.
 {Visual}<localleader>i	Draw a box for a condition around the selected text.
 
-All other keys treat it as any other box. "[?]" stays in the middle of the side
+All other keys treat it as any other box. "(?)" stays in the middle of the side
 when the box gets wider, and moves aside for a line that ends there. If lines
 leave no room for it, it is removed.
 
