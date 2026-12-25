@@ -16,6 +16,7 @@ local sections = {
   },
   {
     "Go to",
+    { "box or line on the screen, by letter", "jump" },
     { "next, previous box", "next_box", "prev_box" },
     { "next, previous line", "next_line", "prev_line" },
   },

@@ -198,6 +198,16 @@ local actions = {
       shapes.arrow(region, state, true)
     end),
   },
+  jump = {
+    mode = { "n", "x" },
+    desc = "Jump to a box or line",
+    run = function()
+      local problem = jump.pick()
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
   help = {
     mode = { "n", "x" },
     desc = "Show all keys",

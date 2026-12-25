@@ -92,7 +92,11 @@ local function box_targets(canvas)
         end
       end
     end
-    targets[#targets + 1] = text or first
+    local target = text or first
+    if target then
+      -- Its label goes on the corner, so that the text stays readable.
+      targets[#targets + 1] = { target[1], target[2], label = { box.row0, box.col0 } }
+    end
   end
   return targets
 end
@@ -182,6 +186,139 @@ function M.jump(kind, count)
   vim.cmd("normal! m'")
   Canvas.set_cursor(target[1], target[2])
   vim.cmd("normal! zv")
+end
+
+local KEYS = "asdfghjklqwertyuiopzxcvbnm"
+local namespace = api.nvim_create_namespace("drawit-jump")
+
+-- The first and last row on the screen.
+local function visible_rows()
+  local first, last = vim.fn.line("w0"), vim.fn.line("w$")
+  if last < first then
+    -- Neovim 0.10 does not always know it when keys are typed quickly.
+    last = math.min(first + api.nvim_win_get_height(0) - 1, api.nvim_buf_line_count(0))
+  end
+  return first, last
+end
+
+-- Whether a cell is on the screen.
+local function is_visible(row, col, first, last)
+  if row < first or row > last or vim.fn.foldclosed(row) ~= -1 then
+    return false
+  end
+  local view = vim.fn.winsaveview()
+  local info = vim.fn.getwininfo(api.nvim_get_current_win())[1]
+  return vim.wo.wrap or col > view.leftcol and col <= view.leftcol + info.width - info.textoff
+end
+
+-- The boxes and lines on the screen, except the one at the cursor, the closest to the cursor first.
+local function visible_targets(first, last)
+  local canvas = Canvas.new()
+  local row, col = Canvas.cursor()
+  local found = {}
+  for kind, targets in pairs({ box = box_targets(canvas), line = line_targets(canvas) }) do
+    for _, target in ipairs(targets) do
+      local label = target.label or target
+      local here = target[1] == row and target[2] == col
+      if not here and is_visible(label[1], label[2], first, last) then
+        found[#found + 1] = {
+          kind = kind,
+          row = target[1],
+          col = target[2],
+          label = { label[1], label[2] },
+          -- Cells are about twice as high as they are wide.
+          distance = math.abs(target[1] - row) * 2 + math.abs(target[2] - col),
+        }
+      end
+    end
+  end
+  table.sort(found, function(a, b)
+    if a.distance ~= b.distance then
+      return a.distance < b.distance
+    end
+    return a.label[1] < b.label[1] or a.label[1] == b.label[1] and a.label[2] < b.label[2]
+  end)
+  return found
+end
+
+-- Gives every target a key, or two keys if there are more targets than keys.
+local function assign_keys(targets)
+  for i, target in ipairs(targets) do
+    if #targets <= #KEYS then
+      target.keys = KEYS:sub(i, i)
+    else
+      local first, second = math.floor((i - 1) / #KEYS) + 1, (i - 1) % #KEYS + 1
+      target.keys = KEYS:sub(first, first) .. KEYS:sub(second, second)
+    end
+  end
+  return vim.list_slice(targets, 1, #KEYS * #KEYS)
+end
+
+local function show(targets, typed, first, last)
+  api.nvim_buf_clear_namespace(0, namespace, 0, -1)
+  api.nvim_buf_set_extmark(0, namespace, first - 1, 0, {
+    end_row = last,
+    end_col = 0,
+    strict = false,
+    hl_group = "Comment",
+    hl_eol = true,
+    priority = 5000,
+  })
+  for _, target in ipairs(targets) do
+    if vim.startswith(target.keys, typed) then
+      local byte = vim.fn.virtcol2col(0, target.label[1], target.label[2])
+      api.nvim_buf_set_extmark(0, namespace, target.label[1] - 1, math.max(0, byte - 1), {
+        virt_text = {
+          { target.keys:sub(#typed + 1), target.kind == "box" and "DrawItLabelBox" or "DrawItLabelLine" },
+        },
+        virt_text_pos = "overlay",
+        priority = 5001,
+      })
+    end
+  end
+  vim.cmd.redraw()
+end
+
+---Shows a letter on every box and line on the screen, and moves the cursor to the
+---one whose letter is typed. Any other key cancels.
+---@return string? problem
+function M.pick()
+  local first, last = visible_rows()
+  local targets = assign_keys(visible_targets(first, last))
+  if #targets == 0 then
+    return "there is no other box or line on the screen"
+  end
+  api.nvim_set_hl(0, "DrawItLabelBox", { default = true, link = "IncSearch" })
+  api.nvim_set_hl(0, "DrawItLabelLine", { default = true, link = "Substitute" })
+
+  local buf = api.nvim_get_current_buf()
+  local typed, chosen = "", nil
+  local ok, err = pcall(function()
+    while not chosen do
+      show(targets, typed, first, last)
+      local got, key = pcall(vim.fn.getcharstr)
+      if not got then
+        return
+      end
+      typed = typed .. key
+      local possible = false
+      for _, target in ipairs(targets) do
+        chosen = target.keys == typed and target or chosen
+        possible = possible or vim.startswith(target.keys, typed)
+      end
+      if not possible then
+        return
+      end
+    end
+  end)
+  api.nvim_buf_clear_namespace(buf, namespace, 0, -1)
+  if not ok then
+    error(err, 0)
+  end
+  if chosen then
+    vim.cmd("normal! m'")
+    Canvas.set_cursor(chosen.row, chosen.col)
+  end
 end
 
 return M

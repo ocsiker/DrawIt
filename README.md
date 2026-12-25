@@ -87,6 +87,13 @@ While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross
 new row, and `<CR>` takes the text after the cursor along. The sides of the frame move
 while you type and go back into place when you leave insert mode. Where nothing crosses the row, these keys work as always.
 
+## Jumping
+
+`\\` works like `s` of flash.nvim, but for the drawing: every box and line on the
+screen gets a letter, the closest to the cursor first. Type the letter to go there, or
+`<Esc>` to cancel. `s` itself still searches for text. To use `s` for boxes and lines
+instead while DrawIt is on, set `keymaps = { jump = "s" }`.
+
 ## Repairing
 
 Editing text in a frame pushes or pulls its sides. DrawIt puts them back in their
@@ -216,6 +223,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>c` | add blank lines below; lines and frames that cross them are continued |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
 | `<localleader>r{reg}` | same, but blanks replace what is below them |
+| `<localleader><localleader>` | show a letter on every box and line on the screen; type it to go there |
 | `]]` `[[` | go to the next or previous box; takes a count |
 | `]l` `[l` | go to the next or previous line between boxes; takes a count |
 | `<localleader>?` | list all keys |
