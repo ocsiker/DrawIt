@@ -9,6 +9,25 @@ if vim.fn.has("nvim-0.10") == 0 then
   return
 end
 
+-- Colors are shown whether DrawIt is on or not.
+local function load_colors()
+  local dir = vim.fs.joinpath(vim.fn.stdpath("state"), "drawit")
+  if package.loaded["drawit.colors"] or vim.uv.fs_stat(dir) then
+    require("drawit.colors").load()
+  end
+end
+
+vim.api.nvim_create_autocmd("BufReadPost", {
+  group = vim.api.nvim_create_augroup("drawit-load-colors", { clear = true }),
+  callback = load_colors,
+})
+-- A plugin manager may load this after the first files.
+for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+  if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) ~= "" then
+    vim.api.nvim_buf_call(buf, load_colors)
+  end
+end
+
 local command = vim.api.nvim_create_user_command
 
 local function complete(words)

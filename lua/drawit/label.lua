@@ -491,6 +491,8 @@ end
 ---@param state drawit.State
 ---@return string? problem
 function M.edit(state)
+  -- What is written should be seen.
+  require("drawit.colors").toggle_labels(false)
   local canvas = Canvas.new()
   local boxes = jump.boxes(canvas)
   local row, col = Canvas.cursor()

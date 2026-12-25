@@ -77,6 +77,9 @@ comes from. The boxes move apart if the line is too short. Press `\t` again to c
 the text, or clear it to remove it. Right after `\a` or `\l` you do not have to move:
 `\t` takes the new line. Anywhere else, you choose a line by letter.
 
+`\T` hides the text on all lines, to see only the shape of a diagram, and shows it again.
+It stays in the file. It is also shown again when you press `\t` or stop DrawIt.
+
 ### Moving the end of a line
 
 Press `\e` on a line to choose where it starts or ends on its box. `h` `j` `k` `l` move
@@ -228,6 +231,32 @@ The other keys treat the symbols as a part of the line: `\m` moves a table and i
 relations stay at their rows, `\e` moves an end, `\t` adds text and `\x` erases the line.
 If both sides of the `PK` row are taken, the line goes to the title of the table, or to its
 top or bottom. A foreign key can also refer to its own table; that box has the last letter.
+
+## Colors
+
+Press `\C` in a box and then the letter of a color:
+
+| Key | Color | | Key | Color |
+| --- | --- | --- | --- | --- |
+| `r` | red | | `b` | blue |
+| `o` | orange | | `p` | purple |
+| `y` | yellow | | `c` | cyan |
+| `g` | green | | `x` | none |
+
+The small letter colors the sides, the capital one fills the box: `\Cb` makes the sides
+blue, `\CB` the background, and a box can have both. On a line or on its text, `\C` colors
+the text of that line.
+
+Colors follow a box when you move it, type in it or add rows, and stay visible when DrawIt is
+off. A text file cannot hold colors, so they are kept in `stdpath("state")/drawit` on your
+computer and come back when you open the file again. They do not go along when you copy or
+rename the file, or push it to GitHub. `u` does not undo a color; use `\Cx`.
+
+The highlight groups are `DrawItRed` and `DrawItRedFill`, and so on. To change one:
+
+```lua
+vim.api.nvim_set_hl(0, "DrawItBlueFill", { bg = "#1d3b6f" })
+```
 
 ## Adding rows
 
@@ -386,6 +415,8 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>a` `<localleader>l` | arrow or line from the box at the cursor to another one |
 | `<localleader>A` `<localleader>L` | same, sloped |
 | `<localleader>t` | text at the ends and in the middle of a line |
+| `<localleader>T` | hide or show the text on all lines |
+| `<localleader>C` + letter | color of the box at the cursor, or of the text on the line there |
 | `<localleader>e` | move the start or end of a line along its box |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>S` | box with a title: new, from the text or from the box at the cursor |

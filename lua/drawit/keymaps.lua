@@ -2,6 +2,7 @@
 -- mappings they replace (such as K from an LSP client) are put back afterwards.
 local Canvas = require("drawit.canvas")
 local brush = require("drawit.brush")
+local colors = require("drawit.colors")
 local columns = require("drawit.columns")
 local condition = require("drawit.condition")
 local condition_mark = require("drawit.condition_mark")
@@ -297,6 +298,26 @@ local actions = {
       end
     end,
   },
+  color = {
+    mode = "n",
+    desc = "Color of box or text on a line",
+    run = function()
+      local problem = colors.pick()
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  toggle_labels = {
+    mode = "n",
+    desc = "Toggle text on lines",
+    run = function()
+      local problem = colors.toggle_labels()
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
   jump = {
     mode = { "n", "x" },
     desc = "Jump to a box or line",
@@ -429,6 +450,9 @@ local function drawing(state, run)
     condition_mark.center_changed(before)
   end
   state.settle()
+  if vim.api.nvim_get_current_buf() == buf then
+    colors.refresh()
+  end
   return result
 end
 
