@@ -1,6 +1,7 @@
 -- Repairing drawings: sides pushed out of place by editing, gaps, and stray
 -- characters.
 local Canvas = require("drawit.canvas")
+local condition_mark = require("drawit.condition_mark")
 local config = require("drawit.config")
 local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
@@ -183,6 +184,9 @@ function M.after_edit(text)
     end
   end
 
+  for _, row in ipairs(vim.tbl_keys(new.dirty)) do
+    condition_mark.center(new, row)
+  end
   if next(new.dirty) then
     local row, column = Canvas.cursor()
     pcall(vim.cmd.undojoin)

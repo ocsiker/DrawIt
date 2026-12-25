@@ -311,6 +311,8 @@ local function draw(link, row, col, moved)
       fixed = link.fixed,
       rate_from = rate_of("near", a),
       rate_to = rate_of("far", b),
+      head_from = link.heads.near ~= nil,
+      head_to = link.heads.far ~= nil,
       symbol_from = link.symbols.near ~= nil,
       symbol_to = link.symbols.far ~= nil,
     }
@@ -331,6 +333,7 @@ local function draw(link, row, col, moved)
     local known = ends(near, far)
     known.from, known.to = known.to, known.from
     known.rate_from, known.rate_to = known.rate_to, known.rate_from
+    known.head_from, known.head_to = known.head_to, known.head_from
     known.symbol_from, known.symbol_to = known.symbol_to, known.symbol_from
     cells = connect.find_way(canvas, boxes, far, near, known)
     cells = cells and reverse(cells)

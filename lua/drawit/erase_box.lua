@@ -1,5 +1,6 @@
 -- Erasing a box without the lines that lead to it.
 local Canvas = require("drawit.canvas")
+local condition_mark = require("drawit.condition_mark")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
 local links = require("drawit.links")
@@ -54,6 +55,8 @@ function M.erase(keep_content)
       end
     end
   end
+  -- Also where another box shares this side.
+  condition_mark.remove(canvas, box.row0, box.col0, box.col1)
   lines.erase_cells(canvas, cells, shared)
   Canvas.set_cursor(row, col)
 end

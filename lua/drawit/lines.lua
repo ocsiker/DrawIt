@@ -412,6 +412,10 @@ function M.seam(canvas, row, col)
     return col - 1, shaft(canvas, row, col - 1)
   end
   col = beside_symbol(canvas, row, col)
+  -- The mark of a condition stays whole.
+  while canvas:is_condition(row, col - 1) and canvas:is_condition(row, col) do
+    col = col + 1
+  end
   return col, M.blank_at(canvas, row, col)
 end
 

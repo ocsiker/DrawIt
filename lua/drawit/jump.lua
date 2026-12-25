@@ -23,7 +23,7 @@ local function box_at(canvas, row, col, count)
   local function arm(r, c, index)
     local char = canvas:get(r, c)
     -- Relations between two tables can go around an area, which is not a box.
-    return glyphs.arms(char)[index] > 0 and canvas:real(r, c) == char
+    return glyphs.arms(char)[index] > 0 and (canvas:real(r, c) == char or canvas:is_condition(r, c))
   end
   local function to_right(r, c)
     return arm(r, c, RIGHT) and arm(r, c + 1, LEFT)

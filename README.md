@@ -40,6 +40,7 @@ If DrawIt starts with "single lines" and you want `+--+`, your config still has
 3. Draw a box: press `<C-v>`, select an area, then press `\b`.
 4. Put a box around text you already have: move onto it and press `\s`.
    For a box with a title, press `\S` on blank space and type `User | id | name`.
+   For a condition in a flowchart, press `\i` and type the question.
 5. Erase a line: move onto it and press `\x`.
 6. Connect two boxes: in one of them press `\a`, then the letter shown on the other.
 7. Forgot a key? `\?` lists them all.
@@ -175,6 +176,22 @@ key again removes the mark, and a row can have both. The box gets wider if it ha
 | note varchar   |           | note    varchar    |
 +----------------+           +--------------------+
 ```
+
+### Conditions
+
+`\i` ("if") makes a box for a condition in a flowchart, with `[?]` in its upper side. On
+blank space it asks for the text, and on text it draws the box around it. In a box, it adds
+the mark or removes it:
+
+```
++-----------+          +----[?]----+
+| In stock? |   \i  →  | In stock? |
++-----------+          +-----------+
+```
+
+It is a box like any other: all keys that connect, move, erase, widen or repair boxes work on
+it, and `\t` writes `Yes` or `No` on the lines that leave it. The mark stays in the middle when
+the box gets wider, and moves aside for a line that ends there.
 
 ### Relations between tables
 
@@ -371,6 +388,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>e` | move the start or end of a line along its box |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>S` | box with a title: new, from the text or from the box at the cursor |
+| `<localleader>i` | box for a condition, with `[?]`; in a box, add or remove the mark |
 | `<localleader>k` | mark the row at the cursor as a foreign key (`FK`), or remove the mark |
 | `<localleader>K` | same for a primary key (`PK`) |
 | `<localleader>R` | connect a foreign key to a primary key, or change the relation |
@@ -408,6 +426,7 @@ Select with `<C-v>` or by dragging the mouse, then:
 | --- | --- |
 | `<localleader>s` | box around the selected text |
 | `<localleader>S` | same, with the first row as title |
+| `<localleader>i` | same, for a condition |
 | `<localleader>m` | move the selection |
 | `<localleader>x` | erase the selected lines, keep text |
 | `<localleader>b` | box |

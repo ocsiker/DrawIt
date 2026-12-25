@@ -95,13 +95,19 @@ function M.parse(input)
   return texts
 end
 
--- Draws a new box with its corner at a cell, or below that if something is there.
-local function create(row, col, texts, mode)
+---Draws a new box with its corner at a cell, or below that if something is there.
+---@param row integer
+---@param col integer
+---@param texts string[]
+---@param mode drawit.Mode
+---@param has_title boolean whether to draw a line below the first text
+---@return table box
+function M.draw(row, col, texts, mode, has_title)
   local width = 1
   for _, text in ipairs(texts) do
     width = math.max(width, fn.strdisplaywidth(text))
   end
-  local height, right = math.max(#texts, 2) + 3, col + width + 3
+  local height, right = has_title and math.max(#texts, 2) + 3 or #texts + 2, col + width + 3
 
   local canvas = Canvas.new()
   local top, r = row, row - 1
@@ -118,18 +124,24 @@ local function create(row, col, texts, mode)
   local box = { row0 = top, col0 = col, row1 = top + height - 1, col1 = right }
   local state = { mode = mode }
   shapes.box(box, state)
-  shapes.line({ row0 = top + 2, col0 = col, row1 = top + 2, col1 = right }, state)
+  if has_title then
+    shapes.line({ row0 = top + 2, col0 = col, row1 = top + 2, col1 = right }, state)
+  end
   canvas = Canvas.new()
   for i, text in ipairs(texts) do
-    move.stamp(canvas, { Canvas.parse(text) }, top + (i == 1 and 1 or i + 1), col + 2, false)
+    move.stamp(canvas, { Canvas.parse(text) }, top + i + (has_title and i > 1 and 1 or 0), col + 2, false)
   end
   canvas:commit()
-  go_to_content(box, top + 2)
+  return box
 end
 
-local function ask(row, col, state)
+---Asks for the texts in a new box.
+---@param prompt string
+---@param state drawit.State
+---@param run fun(texts: string[]) draws the box
+function M.ask(prompt, state, run)
   local buf, tick = api.nvim_get_current_buf(), api.nvim_buf_get_changedtick(0)
-  vim.ui.input({ prompt = "Box (title | row | row ...): " }, function(input)
+  vim.ui.input({ prompt = prompt }, function(input)
     local texts = M.parse(input or "")
     if #texts == 0 then
       return
@@ -139,10 +151,17 @@ local function ask(row, col, state)
         notify.warn("the buffer has changed, nothing was drawn")
         return
       end
-      create(row, col, texts, state.mode)
+      run(texts)
       state.settle()
     end)
   end)
+end
+
+---Whether a cell is on text, or on a blank between two words.
+---@return boolean
+function M.is_on_text(canvas, row, col)
+  return is_text(canvas, row, col)
+    or canvas:get(row, col) == " " and is_text(canvas, row, col - 1) and is_text(canvas, row, col + 1)
 end
 
 ---Makes a box with a title: from the selection, the box or the text at the
@@ -158,10 +177,11 @@ function M.titled(region, state)
     if box then
       return divide(canvas, box)
     end
-    local on_text = is_text(canvas, row, col)
-      or canvas:get(row, col) == " " and is_text(canvas, row, col - 1) and is_text(canvas, row, col + 1)
-    if not on_text then
-      ask(row, col, state)
+    if not M.is_on_text(canvas, row, col) then
+      M.ask("Box (title | row | row ...): ", state, function(texts)
+        local box = M.draw(row, col, texts, state.mode, true)
+        go_to_content(box, box.row0 + 2)
+      end)
       return nil
     end
   end

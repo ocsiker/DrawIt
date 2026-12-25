@@ -96,7 +96,13 @@ local function detach(canvas, r)
           local char = canvas:get(row, col)
           local arms = vim.deepcopy(glyphs.arms(char))
           arms[dirs[dirs[dir].opposite].index] = 0
-          stay[#stay + 1] = { row, col, arms_text(char, arms) }
+          local text = arms_text(char, arms)
+          if dir == "down" and canvas:is_condition(row, col) then
+            -- This is the mark of the box below.
+            block[#block][col - r.col0 + 1] = char
+            text = canvas:real(row, col)
+          end
+          stay[#stay + 1] = { row, col, text }
         end
       end
     end

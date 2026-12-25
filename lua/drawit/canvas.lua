@@ -5,7 +5,8 @@
 -- Where a relation has a symbol, such as "||" or "o<", a canvas shows the line as
 -- it would be without it. Such a cell holds both characters with a mark between
 -- them, so the symbol moves with the cell and is written back if it was not
--- changed.
+-- changed. The "[?]" of a box for a condition is held the same way.
+local condition_mark = require("drawit.condition_mark")
 local symbols = require("drawit.symbols")
 
 local api, fn = vim.api, vim.fn
@@ -13,6 +14,8 @@ local api, fn = vim.api, vim.fn
 -- Between the plain and the real character: in the left or upper cell of a
 -- symbol, and in the other one.
 local FIRST, SECOND = "\1", "\2"
+-- The same in all cells of the mark of a condition.
+local CONDITION = "\3"
 
 ---@class drawit.Canvas
 ---@field rows table<integer, string[]>
@@ -85,6 +88,12 @@ local function read_row(self, row)
     return raw_row(self, r)[c] or " "
   end
   for col, char in ipairs(raw) do
+    local side = char == "[" and condition_mark.at(raw, col)
+    if side then
+      for c = col, col + 2 do
+        cells[c] = side .. CONDITION .. raw[c]
+      end
+    end
     if level[char] and level[raw[col + 1]] then
       local direction, plain = symbols.at(get, row, col)
       if direction == "level" then
@@ -110,7 +119,7 @@ end
 -- The plain character, the mark and the real character of a cell with a symbol.
 local function split(cell)
   if #cell > 2 then
-    return cell:match("^([^\1\2]+)([\1\2])(.+)$")
+    return cell:match("^([^\1\2\3]+)([\1\2\3])(.+)$")
   end
 end
 
@@ -134,7 +143,8 @@ function Canvas:get(row, col)
   return #cell > 2 and split(cell) or cell
 end
 
----Like get(), but with the symbols of relations as they are in the text.
+---Like get(), but with the symbols of relations and the marks of conditions as they
+---are in the text.
 ---@return string char
 function Canvas:real(row, col)
   if row < 1 or col < 1 then
@@ -152,6 +162,50 @@ function Canvas:is_second(row, col)
   return mark == SECOND
 end
 
+---Whether a cell is a part of the "[?]" of a box for a condition.
+---@return boolean
+function Canvas:is_condition(row, col)
+  if row < 1 or col < 1 then
+    return false
+  end
+  local _, mark = split(self:row(row)[col] or " ")
+  return mark == CONDITION
+end
+
+---Puts the characters of a mark on a side, which stays below them.
+---@param row integer
+---@param col integer the first cell
+---@param chars string[]
+function Canvas:set_condition(row, col, chars)
+  local cells = self:row(row)
+  for i, char in ipairs(chars) do
+    cells[col + i - 1] = self:get(row, col + i - 1) .. CONDITION .. char
+  end
+  self.dirty[row] = true
+end
+
+---Leaves only the side in a cell of a mark.
+function Canvas:clear_condition(row, col)
+  self:row(row)[col] = self:get(row, col)
+  self.dirty[row] = true
+end
+
+---Whether commit() would change the buffer.
+---@return boolean
+function Canvas:differs()
+  for row in pairs(self.dirty) do
+    for col, cell in ipairs(self:row(row)) do
+      local _, _, real = split(cell)
+      if (real or cell) ~= raw_row(self, row)[col] then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+---The mark of a condition stays when its side is drawn again, moves aside for a
+---line that ends there, and is gone if anything else takes its place.
 ---@param row integer
 ---@param col integer
 ---@param char string
@@ -160,6 +214,24 @@ function Canvas:set(row, col, char)
     return
   end
   local cells = self:row(row)
+  if self:is_condition(row, col) then
+    if condition_mark.is_plain(char) then
+      local _, mark, real = split(cells[col])
+      cells[col] = char .. mark .. real
+      self.dirty[row] = true
+      return
+    end
+    local first = col
+    while self:is_condition(row, first - 1) do
+      first = first - 1
+    end
+    condition_mark.remove(self, row, first, first + 2)
+    self:set(row, col, char)
+    if condition_mark.is_joined(char) then
+      condition_mark.move_aside(self, row, col)
+    end
+    return
+  end
   local width = math.max(1, fn.strdisplaywidth(char))
   local last = col + width - 1
   for i = #cells + 1, last do
