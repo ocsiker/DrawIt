@@ -9,6 +9,7 @@ local M = {}
 ---@field erase boolean
 ---@field brush string register painted with shift + left mouse button
 ---@field maps table mappings to undo, see keymaps.lua
+---@field mode_autocmd integer
 ---@field drag? drawit.Drag
 ---@field virtualedit? string the value found when drawing started
 ---@field window? { win: integer, virtualedit: string }
@@ -67,6 +68,67 @@ local function leave(state)
   if window and api.nvim_win_is_valid(window.win) then
     api.nvim_set_option_value("virtualedit", window.virtualedit, { scope = "local", win = window.win })
   end
+end
+
+-- Aligns lines after typing. Commands such as `c` change the text before insert
+-- mode starts, so the text is also remembered when an operator or visual mode
+-- starts.
+local function watch_typing(buf, state)
+  local function remember()
+    return {
+      tick = api.nvim_buf_get_changedtick(buf),
+      text = api.nvim_buf_get_lines(buf, 0, -1, false),
+    }
+  end
+  local before, typing
+
+  state.mode_autocmd = api.nvim_create_autocmd("ModeChanged", {
+    group = group,
+    pattern = { "*:no*", "*:[vV\22]*" },
+    callback = function()
+      if config.options.auto_align and api.nvim_get_current_buf() == buf then
+        local block = vim.v.event.new_mode:sub(1, 1) == "\22"
+        if not (before and before.tick == api.nvim_buf_get_changedtick(buf)) then
+          before = remember()
+        end
+        before.block = block
+      end
+    end,
+  })
+  api.nvim_create_autocmd("InsertEnter", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      typing = nil
+      if config.options.auto_align then
+        local recent = before and api.nvim_buf_get_changedtick(buf) - before.tick <= 1
+        typing = recent and before or remember()
+      end
+      before = nil
+    end,
+  })
+  api.nvim_create_autocmd("InsertLeave", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local done = typing
+      typing = nil
+      if not done then
+        return
+      end
+      local function align()
+        if states[buf] == state and api.nvim_get_current_buf() == buf then
+          require("drawit.repair").after_typing(done.text)
+        end
+      end
+      if done.block then
+        -- The text gets to the other rows of a block only after this event.
+        vim.schedule(align)
+      else
+        align()
+      end
+    end,
+  })
 end
 
 ---@param opts? drawit.Config
@@ -152,6 +214,7 @@ function M.start(mode)
       vim.g.DrawItState = ""
     end,
   })
+  watch_typing(buf, state)
   api.nvim_create_autocmd("LspAttach", {
     group = group,
     buffer = buf,
@@ -169,6 +232,7 @@ function M.start(mode)
     buffer = buf,
     callback = function()
       states[buf] = nil
+      api.nvim_del_autocmd(state.mode_autocmd)
     end,
   })
 
@@ -183,6 +247,7 @@ function M.stop()
   if state then
     states[buf] = nil
     api.nvim_clear_autocmds({ group = group, buffer = buf })
+    api.nvim_del_autocmd(state.mode_autocmd)
     require("drawit.keymaps").del(buf, state)
     api.nvim_buf_del_user_command(buf, "SetBrush")
     leave(state)
