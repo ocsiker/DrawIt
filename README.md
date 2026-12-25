@@ -61,15 +61,27 @@ While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross
 new row. You then type in replace mode, so the sides of the frame stay where they
 are. Where nothing crosses the row, these keys work as always.
 
-If a drawing already has a gap, put the cursor on the empty row and press `\j`:
+## Repairing
+
+Typing in insert mode pushes the sides of a frame to the right. When you leave insert
+mode, DrawIt puts them back in their columns, or widens the drawing if the text needs
+the room. Set `auto_align = false` to turn this off.
+
+For a drawing that is already damaged, put the cursor on it and press `\j`:
 
 ```
-+-----+              +-----+
-|     |              |     |
-             \j →    |     |
-|     |              |     |
-+-----+              +-----+
++--  --+                    +----------+
+| abcdefgh   |  -           | abcdefgh |
+| cd   |     ||             | cd       |
+                    \j →    |          |
+| ef   |                    | ef       |
++------+                    +----------+
 ```
+
+It moves sides back, closes gaps in lines and borders, adds missing corners, and
+removes a single `-`, `|` or `||` that is joined to nothing. Characters next to text
+are kept, since they may belong to it, as in `- item` or `a | b`. If the result is not
+what you meant, `u` undoes it.
 
 ## Moving a frame
 
@@ -170,7 +182,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
 | `o` `O` | add a row below or above; lines that cross it are continued |
-| `<localleader>j` | close gaps in vertical lines on this row |
+| `<localleader>j` | repair the drawing at the cursor |
 | `<localleader>c` | add blank lines below; lines and frames that cross them are continued |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
 | `<localleader>r{reg}` | same, but blanks replace what is below them |

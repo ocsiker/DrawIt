@@ -7,6 +7,7 @@ local draw = require("drawit.draw")
 local lines = require("drawit.lines")
 local move = require("drawit.move")
 local notify = require("drawit.notify")
+local repair = require("drawit.repair")
 local rows = require("drawit.rows")
 local shapes = require("drawit.shapes")
 local surround = require("drawit.surround")
@@ -147,9 +148,9 @@ local actions = {
   },
   repair = {
     mode = "n",
-    desc = "Close gaps in lines",
+    desc = "Repair drawing",
     run = function()
-      local problem = lines.repair()
+      local problem = repair.repair()
       if problem then
         notify.warn(problem)
       end

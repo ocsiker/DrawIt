@@ -83,8 +83,16 @@ O			continued, and you type in |Virtual-Replace-mode| so
 <CR> in Insert mode	The same for a row below, if there is no text after
 			the cursor to move down.
 
-<localleader>j		Close the gaps in vertical lines on the row of the
-			cursor and the empty cells above and below it.
+							*drawit-repair*
+<localleader>j		Repair the drawing at the cursor: put sides that are
+			out of place back, close gaps in lines and borders,
+			add missing corners, and remove a single "-", "|" or
+			"||" that is joined to nothing. Characters next to
+			text are kept.
+
+When you leave Insert mode, sides that typing has pushed away are put back in
+their columns, or the drawing is widened. See `auto_align` in
+|drawit-options|.
 
 							*drawit-canvas*
 [count]<localleader>c	Add [count] blank lines below the cursor. Without
@@ -156,6 +164,9 @@ toggle_key	A key that starts and stops DrawIt in any buffer. With
 
 insert_mode	When true, the arrow keys also draw in Insert mode.
 		Default: false.
+
+auto_align	Whether to put lines back in their columns after typing.
+		Default: true.
 
 mouse		Whether to map the mouse. Default: true.
 

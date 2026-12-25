@@ -13,6 +13,8 @@ local heads = {
   ["v"] = "down", ["▼"] = "down",
 }
 
+M.heads = heads
+
 local function neighbour(row, col, dir)
   return row + dirs[dir].row, col + dirs[dir].col
 end
@@ -43,6 +45,8 @@ local function connections(canvas, row, col)
   end
   return found
 end
+
+M.connections = connections
 
 -- The cell an arrowhead under (row, col) is attached to.
 local function tail(canvas, row, col)
@@ -319,75 +323,6 @@ function M.insert_cells(canvas, row, col, count)
     table.insert(cells, col, fill)
   end
   canvas.dirty[row] = true
-end
-
--- Whether a "+" has no line on the side away from `dir`, so that it is not just
--- the corner where a frame ends.
-local function open_cross(canvas, row, col, dir)
-  return not connections(canvas, row, col)[dirs[dir].opposite]
-end
-
--- Whether the lines above and below a gap belong together.
-local function belong(canvas, top, bottom, col)
-  local up, down = canvas:get(top, col), canvas:get(bottom, col)
-  local cross = config.options.chars.cross
-  local from_above, from_below = glyphs.arms(up)[3] > 0, glyphs.arms(down)[1] > 0
-  if from_above and from_below then
-    return up ~= cross
-      or down ~= cross
-      or open_cross(canvas, top, col, "down") and open_cross(canvas, bottom, col, "up")
-  elseif from_above then
-    return heads[down] == "down" and (up ~= cross or open_cross(canvas, top, col, "down"))
-  elseif from_below then
-    return heads[up] == "up" and (down ~= cross or open_cross(canvas, bottom, col, "up"))
-  end
-  return false
-end
-
----Closes gaps in vertical lines on the row of the cursor and the rows next to
----it.
----@return string? problem
-function M.repair()
-  local canvas = Canvas.new()
-  local row, cursor_col = Canvas.cursor()
-  local count = vim.api.nvim_buf_line_count(0)
-  local width = 0
-  for r = math.max(1, row - 20), math.min(count, row + 20) do
-    width = math.max(width, #canvas:row(r))
-  end
-  local gaps = {}
-  for col = 1, width do
-    if canvas:get(row, col) == " " then
-      local top, bottom = row, row
-      while top > 1 and canvas:get(top, col) == " " do
-        top = top - 1
-      end
-      while bottom < count and canvas:get(bottom, col) == " " do
-        bottom = bottom + 1
-      end
-      local up, down = canvas:get(top, col), canvas:get(bottom, col)
-      if belong(canvas, top, bottom, col) then
-        local weight = math.max(glyphs.arms(up)[3], glyphs.arms(down)[1])
-        local char = glyphs.arms(up)[3] > 0 and up or down
-        gaps[#gaps + 1] = {
-          col = col,
-          top = top + 1,
-          bottom = bottom - 1,
-          char = glyphs.render({ weight, 0, weight, 0 }, is_ascii(char) and "ascii" or "single"),
-        }
-      end
-    end
-  end
-  if #gaps == 0 then
-    return "there is no gap in a line on this row"
-  end
-  for _, gap in ipairs(gaps) do
-    for r = gap.top, gap.bottom do
-      canvas:set(r, gap.col, gap.char)
-    end
-  end
-  canvas:commit()
-  Canvas.set_cursor(row, cursor_col)
 end
 
 ---Erases the line under the cursor: up to its ends or the junctions with other

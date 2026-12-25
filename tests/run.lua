@@ -476,6 +476,135 @@ test("toggle key", function()
   vim.keymap.del("n", "gz")
 end)
 
+-- keeping sides in place -----------------------------------------------------
+
+local pair = { "+------+  +---+", "| ab   |  | x |", "| cd   |  | y |", "+------+  +---+" }
+
+test("typing does not push sides away", function()
+  eq(
+    { "+------+  +---+", "| abcd |  | x |", "| cd   |  | y |", "+------+  +---+" },
+    on(pair, "2G4|acd<Esc>", "ascii")
+  )
+  drawit.stop()
+  eq(
+    { "+------+  +---+", "| b    |  | x |", "| cd   |  | y |", "+------+  +---+" },
+    on(pair, "2G3|cl<Esc>", "ascii")
+  )
+  drawit.stop()
+  eq({ "+------+  +---+", "| xy   |  | x |", pair[3], pair[4] }, on(pair, "2G3|cwxy<Esc>", "ascii"))
+  drawit.stop()
+  eq({ "+------+  +---+", "| zzb  |  | x |", pair[3], pair[4] }, on(pair, "2G3|szz<Esc>", "ascii"))
+  drawit.stop()
+  eq({ "+------+  +---+", "| q    |  | x |", pair[3], pair[4] }, on(pair, "2G3|<C-v>lcq<Esc>", "ascii") and (function()
+    vim.wait(20)
+    return lines()
+  end)())
+end)
+
+test("typing more than fits widens the drawing", function()
+  eq(
+    { "+---------+  +---+", "| abcdefg |  | x |", "| cd      |  | y |", "+---------+  +---+" },
+    on(pair, "2G4|acdefg<Esc>", "ascii")
+  )
+  drawit.stop()
+  eq(
+    { "title", "╔════════╗", "║ chữ ab ║", "╚═══╤════╝", "    │" },
+    on({ "title", "╔═════╗", "║ chữ ║", "╚═══╤═╝", "    │" }, "3G5|a ab<Esc>", "double")
+  )
+end)
+
+test("typing with a block insert widens once", function()
+  on({ "+----+", "| ab |", "| cd |", "+----+" }, "2G3|<C-v>jI--<Esc>", "ascii")
+  vim.wait(20)
+  eq({ "+------+", "| --ab |", "| --cd |", "+------+" }, lines())
+end)
+
+test("typing and aligning are one undo step", function()
+  start(pair, "ascii")
+  vim.cmd("let &undolevels = &undolevels")
+  keys("2G4|acdefg<Esc>")
+  keys("u")
+  eq(pair, lines())
+end)
+
+test("typing outside of drawings changes nothing else", function()
+  eq({ "say ab  --->", "cd" }, on({ "ab  --->", "cd" }, "isay <Esc>", "ascii"))
+  drawit.stop()
+  drawit.setup({ auto_align = false })
+  eq({ "+----+", "| xab |", "+----+" }, on({ "+----+", "| ab |", "+----+" }, "2G3|ix<Esc>", "ascii"))
+end)
+
+-- repairing --------------------------------------------------------------------
+
+local function repaired(content, input, mode)
+  return on(content, (input or "") .. "\\j", mode or "ascii")
+end
+
+test("repair moves sides back and widens if needed", function()
+  eq(
+    { "+------+", "| abcd |", "| cd   |", "+------+" },
+    repaired({ "+------+", "| abcd   |", "| cd   |", "+------+" })
+  )
+  drawit.stop()
+  eq(
+    { "+----------+", "| abcdefgh |", "| cd       |", "+----------+" },
+    repaired({ "+------+", "| abcdefgh   |", "| cd   |", "+------+" })
+  )
+  drawit.stop()
+  eq(
+    { "+------+", "| a    |", "| b    |", "| cd   |", "+------+" },
+    repaired({ "+------+", "| a  |", "| b  |", "| cd   |", "+------+" })
+  )
+end)
+
+test("repair fixes several kinds of damage at once", function()
+  eq(
+    { "+----------+", "| abcdefgh |", "| cd       |", "|          |", "| ef       |", "+----------+" },
+    repaired({ "+--  --+", "| abcdefgh   |  -", "| cd   |     ||", "", "| ef   |", "+------+" }, "2G")
+  )
+end)
+
+test("repair handles nested and neighbouring frames", function()
+  eq(
+    { "┌─────────┐ ┌─┐", "│ ┌─────┐ │ │ │", "│ │ abc │ │ │ │", "│ └─────┘ │ │ │", "└─────────┘ └─┘" },
+    repaired(
+      { "┌─────────┐ ┌─┐", "│ ┌─────┐ │ │ │", "│ │ abc    │ │ │ │", "│ └─────┘ │ │ │", "└─────────┘ └─┘" },
+      "",
+      "single"
+    )
+  )
+end)
+
+test("repair adds missing borders and corners", function()
+  eq(
+    { "+------+", "| ab   |", "|      |", "+------+" },
+    repaired({ "+--  --+", "| ab   |", "", "+------+" })
+  )
+  drawit.stop()
+  eq({ "┌────┐", "│ ab │", "└────┘" }, repaired({ "┌──── ", "│ ab │", "└────┘" }, "", "single"))
+end)
+
+test("repair removes strays but not text", function()
+  eq(
+    { "+------+", "| - ab |", "| a | b|", "+------+", "  item - x" },
+    repaired({ "+------+   |", "| - ab |     ||", "| a | b|  -", "+------+", "  item - x" })
+  )
+end)
+
+test("repair leaves good drawings and labels alone", function()
+  for _, content in ipairs({
+    pair,
+    joined,
+    { "+---+", "| a |", "+-+-+", "  |", " yes", "  |", "  v", "+---+", "| b |", "+---+" },
+    { "+---+", "| a |", "+---+", "", "+---+", "| b |", "+---+" },
+    { "| a | b |", "|---|---|", "| 1 | 2 |" },
+    { "- one", "- two", "a || b" },
+  }) do
+    eq(content, repaired(content))
+    drawit.stop()
+  end
+end)
+
 -- moving frames --------------------------------------------------------------
 
 local frame = { "┌────┐ giữ", "│ chữ│ yên", "└────┘ đây" }

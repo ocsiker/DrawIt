@@ -118,22 +118,29 @@ local function missing(canvas, block, edge, step)
   return most
 end
 
--- Inserts blanks before a column in the rows of a block. If that would move
--- lines, the rows of the whole drawing move, so that it stays in one piece.
-local function insert_columns(canvas, block, col, count)
+---Inserts blanks before a column in the rows of a block. If that would move
+---lines, the rows of the whole drawing move, so that it stays in one piece.
+---@param canvas drawit.Canvas
+---@param block { row0: integer, row1: integer }
+---@param col integer
+---@param count integer
+---@param intact? drawit.Canvas the drawing to go by, if this one is damaged
+---@param skip? table<integer, any> rows to leave alone
+function M.insert_columns(canvas, block, col, count, intact, skip)
   if count < 1 then
     return
   end
+  local by = intact or canvas
   local row0, row1 = block.row0, block.row1
   local moves_lines = false
   for row = row0, row1 do
-    moves_lines = moves_lines or has_line(canvas, row, col)
+    moves_lines = moves_lines or has_line(by, row, col)
   end
-  if moves_lines then
-    while row0 > 1 and #canvas:row(row0 - 1) > 0 do
+  if moves_lines or skip then
+    while row0 > 1 and #by:row(row0 - 1) > 0 do
       row0 = row0 - 1
     end
-    while row1 < vim.api.nvim_buf_line_count(0) and #canvas:row(row1 + 1) > 0 do
+    while row1 < vim.api.nvim_buf_line_count(0) and #by:row(row1 + 1) > 0 do
       row1 = row1 + 1
     end
   end
@@ -142,18 +149,20 @@ local function insert_columns(canvas, block, col, count)
   for row = row0, row1 do
     local at = col
     if row < block.row0 or row > block.row1 then
-      if not has_line(canvas, row, 1) then
+      if not has_line(by, row, 1) then
         at = nil
-      elseif is_text(canvas, row, col) or is_text(canvas, row, col - 1) and is_text(canvas, row, col + 1) then
+      elseif is_text(by, row, col) or is_text(by, row, col - 1) and is_text(by, row, col + 1) then
         -- Do not split words.
-        local _, last = phrase(canvas, row, is_text(canvas, row, col) and col or col - 1)
+        local _, last = phrase(by, row, is_text(by, row, col) and col or col - 1)
         at = last + 1
       end
     end
     places[row] = at
   end
   for row, at in pairs(places) do
-    lines.insert_cells(canvas, row, at, count)
+    if not (skip and skip[row]) then
+      lines.insert_cells(canvas, row, at, count)
+    end
   end
 end
 
@@ -161,8 +170,8 @@ end
 local function widen(canvas, block)
   local left = missing(canvas, block, block.col0, -1)
   local right = missing(canvas, block, block.col1, 1)
-  insert_columns(canvas, block, block.col1 + 1, right)
-  insert_columns(canvas, block, block.col0, left)
+  M.insert_columns(canvas, block, block.col1 + 1, right)
+  M.insert_columns(canvas, block, block.col0, left)
   block.col0, block.col1 = block.col0 + left, block.col1 + left
 end
 
