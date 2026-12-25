@@ -4,6 +4,7 @@ local Canvas = require("drawit.canvas")
 local brush = require("drawit.brush")
 local config = require("drawit.config")
 local draw = require("drawit.draw")
+local jump = require("drawit.jump")
 local lines = require("drawit.lines")
 local move = require("drawit.move")
 local notify = require("drawit.notify")
@@ -206,6 +207,21 @@ local actions = {
   },
   ellipse = { mode = "x", desc = "Ellipse", run = visual(shapes.ellipse) },
 }
+
+for _, kind in ipairs({ "box", "line" }) do
+  for name, sign in pairs({ next = 1, prev = -1 }) do
+    actions[name .. "_" .. kind] = {
+      mode = "n",
+      desc = (sign == 1 and "Next " or "Previous ") .. kind,
+      run = function()
+        local problem = jump.jump(kind, sign * vim.v.count1)
+        if problem then
+          notify.warn(problem)
+        end
+      end,
+    }
+  end
+end
 
 for _, dir in ipairs({ "left", "right", "up", "down", "up_left", "up_right", "down_left", "down_right" }) do
   local name = dir:gsub("_", " ")

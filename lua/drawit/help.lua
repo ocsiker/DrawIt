@@ -15,6 +15,11 @@ local sections = {
     { "fat arrowheads", "fat_arrow_left", "fat_arrow_right", "fat_arrow_up", "fat_arrow_down" },
   },
   {
+    "Go to",
+    { "next, previous box", "next_box", "prev_box" },
+    { "next, previous line", "next_line", "prev_line" },
+  },
+  {
     "Select with <C-v>, then",
     { "box", "box" },
     { "line   %s", "line" },

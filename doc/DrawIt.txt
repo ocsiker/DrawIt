@@ -59,6 +59,16 @@ These work in Normal mode. Those marked with # take a count.
 Drawing up from the first line and down from the last line adds lines. Lines
 join the lines they meet.
 
+							*drawit-jump*
+]] and [[		Go to the [count]th next or previous box, onto its
+			first text.
+]l and [l		Go to the start of the [count]th next or previous line
+			that is not a side of a box. Lines that are joined
+			count as one. Ellipses are skipped.
+
+Both go from left to right and top to bottom, and continue at the other end of
+the buffer. |CTRL-O| goes back.
+
 							*drawit-erase*
 <BS>			Toggle erasing. The drawing keys then leave blanks.
 
@@ -194,6 +204,7 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  toggle_erase erase_line erase_figure surround move
 		  fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
+		  next_box prev_box next_line prev_line
 		  box line arrow line_other arrow_other ellipse help
 
 Example: >lua
