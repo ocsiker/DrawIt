@@ -183,6 +183,27 @@ local actions = {
   box = { mode = "x", desc = "Box", run = visual(shapes.box) },
   line = { mode = "x", desc = "Line", run = visual(shapes.line) },
   arrow = { mode = "x", desc = "Arrow", run = visual(shapes.arrow) },
+  line_other = {
+    mode = "x",
+    desc = "Line, other style",
+    run = visual(function(region, state)
+      shapes.line(region, state, true)
+    end),
+  },
+  arrow_other = {
+    mode = "x",
+    desc = "Arrow, other style",
+    run = visual(function(region, state)
+      shapes.arrow(region, state, true)
+    end),
+  },
+  help = {
+    mode = { "n", "x" },
+    desc = "Show all keys",
+    run = function(state)
+      require("drawit.help").open(state)
+    end,
+  },
   ellipse = { mode = "x", desc = "Ellipse", run = visual(shapes.ellipse) },
 }
 
@@ -241,8 +262,10 @@ local mouse = {
   { "n", "<C-LeftRelease>", "Move selected block", brush.move_end },
 }
 
--- maparg() does not know <leader> and <localleader>.
-local function expand(lhs)
+---Replaces <leader> and <localleader>, which maparg() does not know.
+---@param lhs string
+---@return string
+function M.expand(lhs)
   local function leader(name)
     local value = vim.g[name]
     value = (value == nil or value == "") and "\\" or value
@@ -262,7 +285,7 @@ function M.set(buf, state)
   local options = config.options
 
   local function map(mode, lhs, rhs, desc, opts)
-    lhs = expand(lhs)
+    lhs = M.expand(lhs)
     local id = mode .. lhs
     local current = vim.api.nvim_buf_call(buf, function()
       return fn.maparg(lhs, mode, false, true)

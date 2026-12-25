@@ -37,7 +37,30 @@ the state of the current buffer, and a notification tells you about each change.
 3. Draw a box: press `<C-v>`, select an area, then press `\b`.
 4. Put a box around text you already have: move onto it and press `\s`.
 5. Erase a line: move onto it and press `\x`.
-6. Press `<leader>uo` again to stop.
+6. Connect two boxes: press `<C-v>`, select from one to the other, then press `\a`.
+7. Forgot a key? `\?` lists them all.
+8. Press `<leader>uo` again to stop.
+
+## Lines and arrows
+
+Select from the start to the end with `<C-v>`, then press `\a` for an arrow or `\l`
+for a line without an arrowhead. They go down (or up) first and then sideways:
+
+```
++-------+                           +-------+
+| cat   ||                          | cat   |-
++-------+|                          +-------+ \-
+         |                                      \
+         |                                       \
+         |       +--------+                       \- +--------+
+         +------>| buffalo|                         >| buffalo|
+                 +--------+                          +--------+
+    \a  elbow                           \A  direct
+```
+
+If the selection starts or ends on the side of a frame, the line leaves or enters it
+at a right angle. `\A` and `\L` draw a direct, sloped line instead. To make that the
+usual way, set `connectors = "direct"`; `\A` and `\L` then draw elbows.
 
 ## Boxes around text
 
@@ -186,6 +209,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>c` | add blank lines below; lines and frames that cross them are continued |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
 | `<localleader>r{reg}` | same, but blanks replace what is below them |
+| `<localleader>?` | list all keys |
 | `<localleader>q` | stop |
 
 Select with `<C-v>` or by dragging the mouse, then:
@@ -198,6 +222,7 @@ Select with `<C-v>` or by dragging the mouse, then:
 | `<localleader>b` | box |
 | `<localleader>l` | line |
 | `<localleader>a` | arrow, pointing at the cursor |
+| `<localleader>L` `<localleader>A` | line and arrow the other way: sloped, or with elbows if `connectors = "direct"` |
 | `<localleader>e` | ellipse |
 
 Mouse: ctrl-drag moves the selected block. Shift-drag paints with the brush, which
@@ -222,6 +247,7 @@ with comments. For example:
 
 ```lua
 opts = {
+  connectors = "direct",      -- sloped lines from \l and \a, "elbow" is the default
   insert_mode = true,         -- arrow keys also draw in insert mode
   chars = { ellipse = "o" },
   keymaps = {

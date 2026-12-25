@@ -205,12 +205,99 @@ end)
 
 test("sloped line", function()
   start({ "", "", "" })
-  keys("<C-v>8l2j\\l")
+  keys("<C-v>8l2j\\L")
   eq({ "__", "  \\___", "      \\__" }, lines())
   vim.cmd("%d")
   start({ "", "", "" })
-  keys("G0<C-v>2l2k\\l")
+  keys("G0<C-v>2l2k\\L")
   eq({ "  |", " /", "/" }, lines())
+end)
+
+local function on(content, input, mode)
+  start(content, mode or "single")
+  keys(input)
+  return lines()
+end
+
+test("connectors go down and then sideways", function()
+  -- The example this was asked for with.
+  local content = {
+    "+-------+",
+    "| câu c |",
+    "+-------+",
+    "",
+    "",
+    "                 +----------+",
+    "                 | con trâu |",
+    "                 +----------+",
+  }
+  local expected = {
+    "+-------+",
+    "| câu c ||",
+    "+-------+|",
+    "         |",
+    "         |",
+    "         |       +----------+",
+    "         +------>| con trâu |",
+    "                 +----------+",
+  }
+  eq(expected, on(content, "2G010|<C-v>5j7l\\a", "ascii"))
+  drawit.stop()
+  -- ending on the side of the frame
+  eq(expected, on(content, "2G010|<C-v>5j8l\\a", "ascii"))
+  drawit.stop()
+  expected[7] = "         +-------+ con trâu |"
+  eq(expected, on(content, "2G010|<C-v>5j8l\\l", "ascii"))
+end)
+
+test("connectors leave and enter frames at a right angle", function()
+  local content = { "┌───┐", "│ a │", "└───┘", "", "", "        ┌───┐", "        │ b │", "        └───┘" }
+  -- from the bottom to the left side
+  eq(
+    { "┌───┐", "│ a │", "└─┬─┘", "  │", "  │", "  │     ┌───┐", "  └────>│ b │", "        └───┘" },
+    on(content, "3G3|<C-v>4j6l\\a")
+  )
+  drawit.stop()
+  -- from the right side to the top
+  eq(
+    { "┌───┐", "│ a ├─────┐", "└───┘     │", "          │", "          v", "        ┌───┐", "        │ b │", "        └───┘" },
+    on(content, "2G5|<C-v>4j6l\\a")
+  )
+  drawit.stop()
+  -- from the right side to the left side
+  eq(
+    { "┌───┐", "│ a ├─┐", "└───┘ │", "      │", "      │", "      │ ┌───┐", "      └>│ b │", "        └───┘" },
+    on(content, "2G5|<C-v>5j4l\\a")
+  )
+  drawit.stop()
+  -- from the bottom to the top, going up
+  eq(
+    { "┌───┐", "│ a │", "└───┘", "  ^", "  └───────┐", "        ┌─┴─┐", "        │ b │", "        └───┘" },
+    on(content, "6G11|<C-v>3k8h\\a")
+  )
+end)
+
+test("the option connectors", function()
+  drawit.setup({ connectors = "direct" })
+  eq({ "|", " \\", "  v" }, on({ "", "", "" }, "<C-v>2l2j\\a", "ascii"))
+  drawit.stop()
+  eq({ "|", "|", "+->" }, on({ "", "", "" }, "<C-v>2l2j\\A", "ascii"))
+  eq(false, (pcall(drawit.setup, { connectors = "round" })))
+end)
+
+test("help lists the configured keys", function()
+  drawit.setup({ keymaps = { fill = false, box = "gb" } })
+  start({ "a" })
+  keys("\\?")
+  eq("drawit-help", vim.bo.filetype)
+  local text = table.concat(lines(), "\n")
+  assert(text:find("H J K L", 1, true))
+  assert(text:find("gb +box"))
+  assert(text:find("\\s +box around the text"))
+  assert(not text:find("fill"))
+  keys("q")
+  eq({ "a" }, lines())
+  eq(true, drawit.is_active())
 end)
 
 test("ellipse stays inside the selection", function()
@@ -235,12 +322,6 @@ test("fill", function()
 end)
 
 -- erasing lines --------------------------------------------------------------
-
-local function on(content, input, mode)
-  start(content, mode or "single")
-  keys(input)
-  return lines()
-end
 
 local joined = { "┌───┐   ┌───┐", "│ a ├──>│ b │", "└───┘   └───┘" }
 
@@ -293,7 +374,7 @@ end)
 
 test("erase drawn ellipses and arrows of any size", function()
   for _, size in ipairs({ "12l4j", "20l6j", "7l2j", "30l3j" }) do
-    for _, shape in ipairs({ "e", "a", "l" }) do
+    for _, shape in ipairs({ "e", "a", "l", "A", "L" }) do
       for _, mode in ipairs({ "ascii", "single", "double" }) do
         start({ "", "", "", "", "", "", "" }, mode)
         keys("gg0<C-v>" .. size .. "\\" .. shape)
