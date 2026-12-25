@@ -75,6 +75,23 @@ comes from. The boxes move apart if the line is too short. Press `\t` again to c
 the text, or clear it to remove it. Right after `\a` or `\l` you do not have to move:
 `\t` takes the new line. Anywhere else, you choose a line by letter.
 
+### Moving the end of a line
+
+Press `\e` on a line to choose where it starts or ends on its box. `h` `j` `k` `l` move
+the end that is closer to the cursor along the sides and around the corners, `<Tab>`
+takes the other end, `<CR>` is done and `<Esc>` cancels:
+
+```
++------+           +-------+              +------+           +-------+
+| User +---------->| Order |   \ejhhh     | User |         +>| Order |
++------+           +-------+              +--+---+         | +-------+
+                                             |             |
+                                             +-------------+
+```
+
+The line finds its way again and keeps its arrowheads and text. A place where another
+line starts is skipped. Right after `\a` or `\l`, `\e` takes the new line.
+
 ### Lines between two places
 
 To draw a line anywhere else, select where it goes:
@@ -271,6 +288,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>a` `<localleader>l` | arrow or line from the box at the cursor to another one |
 | `<localleader>A` `<localleader>L` | same, sloped |
 | `<localleader>t` | text at the ends and in the middle of a line |
+| `<localleader>e` | move the start or end of a line along its box |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |

@@ -1023,6 +1023,39 @@ test("a move is one undo step", function()
   eq(frame, lines())
 end)
 
+test("move the start and the end of a line along the boxes", function()
+  local pair = { "+-----+     +-----+", "|     +---->|     |", "|  a  |     |  b  |", "|     |     |     |", "+-----+     +-----+" }
+  eq(
+    { "+-----+     +-----+", "|     |     |     |", "|  a  |     |  b  |", "|     +---->|     |", "+-----+     +-----+" },
+    on(pair, "2G8|\\e2j<Tab>2j<CR>", "ascii")
+  )
+  -- Around a corner, by the end that is closer.
+  local result = on(pair, "2G11|\\e3jl<CR>", "ascii")
+  eq({ "+-----+   | +-----+", "          |   ^", "          +---+" }, vim.list_slice(result, 5))
+  eq(pair, on(pair, "2G8|\\e2j<Esc>", "ascii"))
+  eq(pair, on(pair, "2G8|\\ejk<CR>", "ascii"))
+end)
+
+test("the moved end skips other lines and keeps the text", function()
+  local two = { "+---+    +---+", "|   +--->|   |", "| a +--->| b |", "|   |    |   |", "+---+    +---+" }
+  eq("|   +--->|   |", on(two, "2G6|\\ej<Tab>j<CR>", "ascii")[4])
+  local result = on({ "+------+ 1  has  N +-------+", "| User +---------->| Order |", "+------+           +-------+" }, "2G9|\\ejhhh<CR>", "ascii")
+  eq({
+    "+------+           N +-------+",
+    "| User |         +-->| Order |",
+    "+--+---+         |   +-------+",
+    "   | 1   has     |",
+    "   +-------------+",
+  }, result)
+end)
+
+test("an end moves to the top of a box on the first row", function()
+  local pair = { "+---+    +---+", "| a +--->| b |", "+---+    +---+" }
+  eq({ "       +--+", "       |  v", "+---+  | +---+", "| a +--+ | b |", "+---+    +---+" }, on(pair, "2G9|\\ek<CR>", "ascii"))
+  eq(pair, on(pair, "2G9|\\ek<Esc>", "ascii"))
+  eq(pair, on(pair, "2G9|\\ekj<BS>h<CR>", "ascii"))
+end)
+
 test("lines follow a moved frame", function()
   local pair = { "+---+    +---+", "| a +--->| b |", "+---+    +---+" }
   eq(

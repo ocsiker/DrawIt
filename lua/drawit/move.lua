@@ -2,6 +2,7 @@
 local Canvas = require("drawit.canvas")
 local dirs = require("drawit.draw").dirs
 local glyphs = require("drawit.glyphs")
+local keyloop = require("drawit.keyloop")
 local lines = require("drawit.lines")
 local notify = require("drawit.notify")
 local reroute = require("drawit.reroute")
@@ -231,18 +232,6 @@ function M.frame()
   return best
 end
 
-local steps = {}
-for dir, keys in pairs({
-  left = { "h", "H", "<Left>" },
-  down = { "j", "J", "<Down>" },
-  up = { "k", "K", "<Up>" },
-  right = { "l", "L", "<Right>" },
-}) do
-  for _, key in ipairs(keys) do
-    steps[vim.keycode(key)] = dirs[dir]
-  end
-end
-
 ---Moves the frame at the cursor, or a selection, with the keyboard.
 ---@param region drawit.Region?
 ---@return string? problem
@@ -293,45 +282,32 @@ function M.interactive(region)
   Canvas.set_cursor(cursor_row, cursor_col)
   notify.state("move: hjkl, Enter = done, Esc = cancel")
 
-  local count = ""
-  local cancelled, problem = false, nil
-  while true do
-    vim.cmd.redraw()
-    local ok, key = pcall(fn.getcharstr)
-    if not ok or key == "\27" or key == "\3" then
-      M.cancel(drag)
-      reroute.restore(original)
-      cancelled = true
-      Canvas.set_cursor(cursor_row, cursor_col)
-      break
-    elseif key == "\r" then
-      pcall(vim.cmd.undojoin)
-      reroute.restore(plain)
-      problem = follow(true)
-      Canvas.set_cursor(cursor_row + drag.row - r.row0, cursor_col + drag.col - r.col0)
-      break
-    elseif key:match("^%d$") and not (key == "0" and count == "") then
-      count = count .. key
-    else
-      local step = steps[key]
-      if step then
-        local n = math.min(tonumber(count) or 1, 1000)
-        local row = math.max(1, drag.row + n * step.row)
-        local col = math.max(1, drag.col + n * step.col)
-        pcall(vim.cmd.undojoin)
-        reroute.restore(plain)
-        M.to(drag, row, col)
-        plain = reroute.snapshot()
-        -- Not while keys are waiting, so that a key that is held down is not slow.
-        if fn.getchar(1) == 0 then
-          follow(false)
-        end
-        Canvas.set_cursor(cursor_row + row - r.row0, cursor_col + col - r.col0)
-      end
-      count = ""
+  local done = keyloop.run(function(dir, count)
+    local step = dirs[dir]
+    local row = math.max(1, drag.row + count * step.row)
+    local col = math.max(1, drag.col + count * step.col)
+    pcall(vim.cmd.undojoin)
+    reroute.restore(plain)
+    M.to(drag, row, col)
+    plain = reroute.snapshot()
+    if keyloop.is_idle() then
+      follow(false)
     end
+    Canvas.set_cursor(cursor_row + row - r.row0, cursor_col + col - r.col0)
+  end)
+
+  local problem
+  if done then
+    pcall(vim.cmd.undojoin)
+    reroute.restore(plain)
+    problem = follow(true)
+    Canvas.set_cursor(cursor_row + drag.row - r.row0, cursor_col + drag.col - r.col0)
+  else
+    M.cancel(drag)
+    reroute.restore(original)
+    Canvas.set_cursor(cursor_row, cursor_col)
   end
-  notify.state(cancelled and "move cancelled" or "moved")
+  notify.state(done and "moved" or "move cancelled")
   return problem
 end
 

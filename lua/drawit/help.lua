@@ -47,6 +47,7 @@ local sections = {
     { "erase only the sides of the box", "erase_frame" },
     { "erase mode on or off", "toggle_erase" },
     { "text at the ends and in the middle of a line", "label" },
+    { "move the start or end of a line along its box", "move_end" },
     { "repair the drawing", "repair" },
     { "fill an area", "fill" },
     { "new row, lines are continued", "open_below", "open_above" },

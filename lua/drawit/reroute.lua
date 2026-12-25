@@ -24,6 +24,7 @@ local M = {}
 ---@field mode drawit.Mode
 ---@field words { near?: string, middle?: string, far?: string }
 ---@field cells table[] what is erased, with the characters
+---@field fixed? boolean whether it must use these doors
 
 ---@return string[]
 function M.snapshot()
@@ -65,12 +66,9 @@ local function mode_of(canvas, link)
   return mode
 end
 
----Takes the lines off that lead from the boxes in a region to somewhere else.
----@param r { row0: integer, col0: integer, row1: integer, col1: integer }
----@return drawit.Link[]
-function M.take(r)
-  local canvas = Canvas.new()
-  local boxes = jump.boxes(canvas)
+-- Takes lines off. `moves` says which boxes will be moved, `wanted` which of the
+-- lines that lead from a box.
+local function take(canvas, boxes, moves, wanted)
   local taken, seen = {}, {}
   local cells, junctions = {}, {}
   -- Where the lines cross others, with the arms that go.
@@ -80,15 +78,11 @@ function M.take(r)
   end
 
   for _, box in ipairs(boxes) do
-    for _, line in ipairs(is_in(r, box) and links.attached(canvas, boxes, box) or {}) do
+    for _, line in ipairs(links.attached(canvas, boxes, box)) do
       local first, last = line.cells[1], line.cells[#line.cells]
-      local leaves = false
-      for _, cell in ipairs(line.cells) do
-        leaves = leaves or not links.inside(r, cell[1], cell[2])
-      end
       -- A line between two of the boxes is found from both ends.
       local known = seen[id(first)] and seen[id(last)]
-      if leaves and not known and line.to ~= box then
+      if not known and line.to ~= box and wanted(box, line) then
         seen[id(first)], seen[id(last)] = true, true
         local head_near = lines.heads[canvas:get(first[1], first[2])] == dirs[line.door.dir].opposite
         local far = lines.heads[canvas:get(last[1], last[2])]
@@ -107,7 +101,7 @@ function M.take(r)
         link.mode = mode_of(canvas, { door = line.door, cells = line.cells })
         local d = dirs[last.dir]
         if line.to then
-          link.to_moves = is_in(r, line.to)
+          link.to_moves = moves(line.to)
           link.to_door = { row = last[1] + d.row, col = last[2] + d.col, dir = d.opposite }
           junctions[id({ link.to_door.row, link.to_door.col })] = { link.to_door.row, link.to_door.col }
           if is_in(line.to, box) then
@@ -159,6 +153,56 @@ function M.take(r)
   end
   lines.erase_cells(canvas, cells, junctions)
   return taken
+end
+
+---Takes the lines off that lead from the boxes in a region to somewhere else.
+---@param r { row0: integer, col0: integer, row1: integer, col1: integer }
+---@return drawit.Link[]
+function M.take(r)
+  local canvas = Canvas.new()
+  local function moves(box)
+    return is_in(r, box)
+  end
+  return take(canvas, jump.boxes(canvas), moves, function(box, line)
+    if not moves(box) then
+      return false
+    end
+    for _, cell in ipairs(line.cells) do
+      if not links.inside(r, cell[1], cell[2]) then
+        return true
+      end
+    end
+    return false
+  end)
+end
+
+---Takes the line at a cell off, seen from the box whose end of it is closer.
+---@param cell integer[]
+---@return drawit.Link? nil if it leads to no box
+function M.take_line(cell)
+  local canvas = Canvas.new()
+  local boxes = jump.boxes(canvas)
+  local best, least
+  for _, box in ipairs(boxes) do
+    for _, line in ipairs(links.attached(canvas, boxes, box)) do
+      local index = line.door.row == cell[1] and line.door.col == cell[2] and 0 or nil
+      for i, other in ipairs(line.cells) do
+        index = index or other[1] == cell[1] and other[2] == cell[2] and i or nil
+      end
+      if index and line.to ~= box and (not best or index < least) then
+        best, least = { box = box, door = line.door }, index
+      end
+    end
+  end
+  if not best then
+    return nil
+  end
+  return take(canvas, boxes, function()
+    return false
+  end, function(box, line)
+    local door = line.door
+    return box == best.box and door.row == best.door.row and door.col == best.door.col and door.dir == best.door.dir
+  end)[1]
 end
 
 local function find_box(boxes, box, row, col)
@@ -226,10 +270,10 @@ local function draw(link, row, col)
   local cells
   if link.heads.near and not link.heads.far and not link.point then
     -- It is an arrow to the box, so look from where it starts.
-    cells = connect.find_way(canvas, boxes, far, near, { from = far_door, to = near_door })
+    cells = connect.find_way(canvas, boxes, far, near, { from = far_door, to = near_door, fixed = link.fixed })
     cells = cells and reverse(cells)
   else
-    cells = connect.find_way(canvas, boxes, near, far, { from = near_door, to = far_door })
+    cells = connect.find_way(canvas, boxes, near, far, { from = near_door, to = far_door, fixed = link.fixed })
   end
   if not cells then
     return nil
@@ -338,6 +382,7 @@ end
 ---@return string? problem
 ---@return integer row how far the boxes were moved on to make room
 ---@return integer col
+---@return integer stuck how many lines there is no way for
 function M.put(taken, row, col, final)
   local drawn, stuck = {}, {}
   for _, link in ipairs(taken) do
@@ -382,7 +427,7 @@ function M.put(taken, row, col, final)
   elseif #lost > 0 then
     problem = "there is no room for this text on the lines: " .. table.concat(lost, ", ")
   end
-  return problem, down, right
+  return problem, down, right, #stuck
 end
 
 return M

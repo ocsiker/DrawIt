@@ -79,6 +79,7 @@ M.defaults = {
     replace_brush = "<localleader>r",
     stop = "<localleader>q",
     label = "<localleader>t", -- text on a line
+    move_end = "<localleader>e", -- where a line starts or ends on its box
     help = "<localleader>?",
     jump = "<localleader><localleader>",
     next_box = "]]",

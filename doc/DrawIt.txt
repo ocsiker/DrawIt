@@ -166,6 +166,21 @@ lines only if it has to. If the cursor is not in a box, choose both boxes.
 			<localleader>l, or one you choose by letter. Only for
 			lines with straight parts.
 
+							*drawit-move-end*
+<localleader>e		Move the end of the line at the cursor that is closer
+			to it along the sides of its box. Then use:
+			    [count]h j k l  move; around a corner, or to the
+					    opposite side
+			    <Tab>	    take the other end
+			    <CR>	    done
+			    <Esc>	    cancel
+			The line finds its way again and keeps its arrowheads
+			and text. Places where another line starts are
+			skipped. If the cursor is not on a line, this is for
+			the line just drawn with <localleader>a or
+			<localleader>l, or one you choose by letter. Not for
+			sloped lines.
+
 							*drawit-connectors*
 Lines and arrows go up or down first and then sideways. If an end is on the
 side of a frame, they leave or enter it at a right angle. "The other way" is a
@@ -249,7 +264,7 @@ keymaps		Table from action to a key, a list of keys, or false. Set
 		  arrow_left arrow_right arrow_up arrow_down
 		  fat_arrow_left fat_arrow_right fat_arrow_up fat_arrow_down
 		  toggle_erase erase_line erase_figure erase_box
-		  erase_frame surround move
+		  erase_frame surround move move_end
 		  label fill canvas repair open_below open_above enter
 		  put_brush replace_brush stop
 		  jump next_box prev_box next_line prev_line
