@@ -77,7 +77,8 @@ join the lines they meet.
 
 							*drawit-canvas*
 [count]<localleader>c	Add [count] blank lines below the cursor. Without
-			[count], ask how many.
+			[count], ask how many. Lines and frames that cross
+			them are continued.
 
 ==============================================================================
 3. SHAPES						*drawit-shapes*

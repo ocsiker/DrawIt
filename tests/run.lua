@@ -376,6 +376,36 @@ test("a new box can be erased again", function()
   eq({ "", "  hello", "" }, on({ "hello" }, "\\sk\\x"))
 end)
 
+-- lines that cross inserted rows ----------------------------------------------
+
+test("inserted rows do not cut arrows, slopes or lines to a word", function()
+  eq(
+    { "     ┌───────┐", "  │  │ hello │", "  │  └───────┘", "  v   ─────" },
+    on({ "  │    hello", "  v   ─────" }, "8|\\s")
+  )
+  drawit.stop()
+  eq(
+    { "      +-------+", "  \\   | hello |", "   |  +-------+", "   \\   ------" },
+    on({ "  \\     hello", "   \\   ------" }, "10|\\s", "ascii")
+  )
+  drawit.stop()
+  eq({ "  /", " |", " /" }, on({ "  /", " /" }, "1\\c", "ascii"))
+  drawit.stop()
+  eq({ "|", "|", "|", "abc" }, on({ "|", "|", "abc" }, "j1\\c", "ascii"))
+  drawit.stop()
+  eq({ "^", "|", "|", "|" }, on({ "^", "|", "|" }, "1\\c", "ascii"))
+end)
+
+test("blank lines stretch the frames they cross", function()
+  eq({ "╔═╗", "║ ║", "║ ║", "║ ║", "╚═╝" }, on({ "╔═╗", "║ ║", "╚═╝" }, "2\\c", "double"))
+end)
+
+test("inserted rows do not extend corners or text", function()
+  eq({ "+--+", "", "abcd" }, on({ "+--+", "abcd" }, "1\\c", "ascii"))
+  drawit.stop()
+  eq({ "a|b", "", "a/b" }, on({ "a|b", "a/b" }, "1\\c", "ascii"))
+end)
+
 -- moving frames --------------------------------------------------------------
 
 local frame = { "┌────┐ giữ", "│ chữ│ yên", "└────┘ đây" }

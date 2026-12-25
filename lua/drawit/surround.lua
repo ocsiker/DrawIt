@@ -1,6 +1,5 @@
 -- Drawing a box around text, making room for it if needed.
 local Canvas = require("drawit.canvas")
-local glyphs = require("drawit.glyphs")
 local lines = require("drawit.lines")
 local shapes = require("drawit.shapes")
 
@@ -170,25 +169,6 @@ local function is_free(canvas, row, block)
   return true
 end
 
--- Inserts a line below `row`, continuing the vertical lines that cross it.
-local function insert_row(canvas, row)
-  local cells = {}
-  if row >= 1 then
-    for col, char in ipairs(canvas:row(row)) do
-      local down, up = glyphs.arms(char)[3], glyphs.arms(canvas:get(row + 1, col))[1]
-      if down > 0 and up > 0 then
-        cells[col] = glyphs.render({ down, 0, down, 0 }, #char == 1 and "ascii" or "single")
-      end
-    end
-  end
-  canvas:commit()
-  canvas.rows = {}
-  vim.api.nvim_buf_set_lines(0, row, row, false, { "" })
-  for col, char in pairs(cells) do
-    canvas:set(row + 1, col, char)
-  end
-end
-
 ---Draws a box around the text at the cursor, or around a selection.
 ---@param region drawit.Region?
 ---@param state drawit.State
@@ -208,10 +188,10 @@ function M.surround(region, state)
     return "there is no room for a box, the lines beside the text are too close"
   end
   if not is_free(canvas, block.row1 + 1, block) then
-    insert_row(canvas, block.row1)
+    lines.insert_rows(canvas, block.row1, 1)
   end
   if not is_free(canvas, block.row0 - 1, block) then
-    insert_row(canvas, block.row0 - 1)
+    lines.insert_rows(canvas, block.row0 - 1, 1)
     block.row0, block.row1 = block.row0 + 1, block.row1 + 1
   end
   canvas:commit()
