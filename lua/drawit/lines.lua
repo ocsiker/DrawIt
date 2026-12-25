@@ -220,6 +220,67 @@ local function in_slope(canvas, cells)
   return false
 end
 
+-- What has to be drawn between two rows, at a column, to keep the lines that
+-- cross from one to the other whole when the rows are moved apart.
+local function bridge(canvas, row, col)
+  local above, below = canvas:get(row, col), canvas:get(row + 1, col)
+  local down, up = glyphs.arms(above)[3], glyphs.arms(below)[1]
+  local weight, char = 0, above
+  -- A line may also end at an arrowhead, a side or a word on the other side.
+  -- "+" does not say whether it reaches there.
+  local cross = config.options.chars.cross
+  if down > 0 and (up > 0 or below ~= " " and above ~= cross and M.is_line(canvas, row, col)) then
+    weight = down
+  elseif up > 0 and above ~= " " and below ~= cross and M.is_line(canvas, row + 1, col) then
+    weight, char = up, below
+  else
+    -- A sloped line reaches the next row one column further.
+    local chars = config.options.chars
+    local function sloped(y, x, stroke, unicode)
+      local c = canvas:get(y, x)
+      return c == stroke or c == unicode or c == chars.diagonal_cross or c == "╳"
+    end
+    local function drawn(y, x)
+      return is_loose(canvas:get(y, x)) or has_arms(canvas, y, x)
+    end
+    for _, slope in ipairs({ { 1, chars.down_right, "╲" }, { -1, chars.down_left, "╱" } }) do
+      local from = col - slope[1]
+      if
+        drawn(row, from)
+        and drawn(row + 1, col)
+        and (sloped(row, from, slope[2], slope[3]) or sloped(row + 1, col, slope[2], slope[3]))
+      then
+        weight, char = 1, sloped(row, from, slope[2], slope[3]) and canvas:get(row, from) or below
+      end
+    end
+  end
+  if weight > 0 then
+    return glyphs.render({ weight, 0, weight, 0 }, is_ascii(char) and "ascii" or "single")
+  end
+end
+
+---Inserts empty rows below a row and continues the lines that cross them.
+---Pending changes to the canvas are written first.
+---@param canvas drawit.Canvas
+---@param row integer
+---@param count integer
+function M.insert_rows(canvas, row, count)
+  local bridges = {}
+  if row >= 1 and row < vim.api.nvim_buf_line_count(0) then
+    for col = 1, math.max(#canvas:row(row), #canvas:row(row + 1)) do
+      bridges[col] = bridge(canvas, row, col)
+    end
+  end
+  canvas:commit()
+  canvas.rows = {}
+  vim.api.nvim_buf_set_lines(0, row, row, false, vim.fn["repeat"]({ "" }, count))
+  for col, char in pairs(bridges) do
+    for r = row + 1, row + count do
+      canvas:set(r, col, char)
+    end
+  end
+end
+
 ---Erases the line under the cursor: up to its ends or the junctions with other
 ---lines, or with `whole`, everything that is joined to it.
 ---@param whole boolean

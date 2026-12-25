@@ -149,7 +149,7 @@ when you stop. `<localleader>` is `\` in LazyVim and in Neovim's defaults.
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
-| `<localleader>c` | add blank lines below |
+| `<localleader>c` | add blank lines below; lines and frames that cross them are continued |
 | `<localleader>p{reg}` | put a register over the drawing, blanks are transparent |
 | `<localleader>r{reg}` | same, but blanks replace what is below them |
 | `<localleader>q` | stop |

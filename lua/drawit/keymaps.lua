@@ -142,8 +142,9 @@ local actions = {
       if count == 0 then
         count = tonumber(fn.input("How many lines under the cursor? ")) or 0
       end
-      local row = fn.line(".")
-      vim.api.nvim_buf_set_lines(0, row, row, false, fn["repeat"]({ "" }, count))
+      local canvas = Canvas.new()
+      lines.insert_rows(canvas, fn.line("."), count)
+      canvas:commit()
     end,
   },
   put_brush = { mode = "n", desc = "Put register, blanks transparent", run = put(false) },
