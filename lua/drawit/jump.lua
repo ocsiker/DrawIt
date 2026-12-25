@@ -52,7 +52,10 @@ local function box_at(canvas, row, col, count)
   end
 end
 
-local function find_boxes(canvas)
+---All boxes in the buffer.
+---@param canvas drawit.Canvas
+---@return { row0: integer, col0: integer, row1: integer, col1: integer }[]
+function M.boxes(canvas)
   local boxes = {}
   local count = api.nvim_buf_line_count(0)
   for row = 1, count do
@@ -66,7 +69,7 @@ end
 -- Where to put the cursor in each box: on its first text, or else in its upper
 -- left. What is in a box inside the box does not count.
 local function box_targets(canvas)
-  local boxes = find_boxes(canvas)
+  local boxes = M.boxes(canvas)
   local function area(box)
     return (box.row1 - box.row0) * (box.col1 - box.col0)
   end
@@ -98,7 +101,7 @@ end
 -- joined to each other count as one.
 local function line_targets(canvas)
   local sides = {}
-  for _, box in ipairs(find_boxes(canvas)) do
+  for _, box in ipairs(M.boxes(canvas)) do
     for col = box.col0, box.col1 do
       sides[key(box.row0, col)], sides[key(box.row1, col)] = true, true
     end
