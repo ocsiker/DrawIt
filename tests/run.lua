@@ -483,6 +483,24 @@ test("erase everything connected", function()
   eq({ "        ┌───┐", "  a     │ b │", "        └───┘" }, on(joined, "\\X"))
 end)
 
+test("erase a box and keep its lines", function()
+  local pair = { "┌───┐   ┌───┐", "│ a ├──>│ b │", "└─┬─┘   └───┘", "  │" }
+  eq({ "┌───┐", "│ a ├──>", "└─┬─┘", "  │" }, on(pair, "2G11|\\d"))
+  eq({ "        ┌───┐", "     ──>│ b │", "        └───┘", "  │" }, on(pair, "2G3|\\d"))
+  eq({ "", "  a  ──>  b", "", "  │" }, on(on(pair, "2G3|\\D"), "2G11|\\D"))
+  eq({ "", "     -->", "" }, on(on({ "+---+   +---+", "| a +-->| b |", "+---+   +---+" }, "2G3|\\d", "ascii"), "1G9|\\d", "ascii"))
+end)
+
+test("erase a box that shares a side or is around others", function()
+  local shared = { "┌───┬───┐", "│ a │ b │", "└───┴───┘" }
+  eq({ "    ┌───┐", "    │ b │", "    └───┘" }, on(shared, "2G3|\\d"))
+  eq({ "┌───┐", "│ a │ b", "└───┘" }, on(shared, "2G7|\\D"))
+  local nested = { "┌───────┐", "│ ┌───┐ │", "│ │ a ├─┼──", "│ └───┘ │", "└───────┘" }
+  eq({ "", "  ┌───┐", "  │ a ├────", "  └───┘", "" }, on(nested, "1G1|\\D"))
+  eq({ "", "", "         ──", "", "" }, on(nested, "1G1|\\d"))
+  eq({ "┌───────┐", "│       │", "│      ─┼──", "│       │", "└───────┘" }, on(nested, "3G5|\\d"))
+end)
+
 test("erase sloped lines and ellipses", function()
   local box = { "┌─┐", "│ │", "└─┘" }
   for _, content in ipairs({
