@@ -7,6 +7,7 @@ local connect = require("drawit.connect")
 local draw = require("drawit.draw")
 local endpoint = require("drawit.endpoint")
 local erase_box = require("drawit.erase_box")
+local foreign_key = require("drawit.foreign_key")
 local jump = require("drawit.jump")
 local label = require("drawit.label")
 local lines = require("drawit.lines")
@@ -161,6 +162,16 @@ local actions = {
     desc = "Box with title",
     run = function(state)
       local problem = titled.titled(selected_cells(), state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  foreign_key = {
+    mode = "n",
+    desc = "Toggle foreign key",
+    run = function()
+      local problem = foreign_key.toggle()
       if problem then
         notify.warn(problem)
       end

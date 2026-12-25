@@ -1354,6 +1354,49 @@ test("repair a box with a title", function()
   eq(stacked, on(stacked, "2G2|\\j", "ascii"))
 end)
 
+test("mark a row as a foreign key", function()
+  local order = { "+---------+", "| Order   |", "+---------+", "| id      |", "| user_id |", "+---------+" }
+  local marked = {
+    "+------------+",
+    "| Order      |",
+    "+------------+",
+    "| id         |",
+    "| user_id FK |",
+    "+------------+",
+  }
+  eq(marked, on(order, "5G5|\\k", "ascii"))
+  eq({ 5, 5 }, { vim.fn.line("."), vim.fn.virtcol(".") })
+  -- Where there is room, nothing gets wider.
+  eq("| id FK   |", on(order, "4G3|\\k", "ascii")[4])
+  eq("| user_id    |", on(marked, "5G5|\\k", "ascii")[5])
+  eq("│ mã_người FK │", on({ "┌──────────┐", "│ mã_người │", "└──────────┘" }, "2G3|\\k")[2])
+  -- Not the title, lines, blank rows, or outside of a box.
+  for _, cell in ipairs({ "2G3|", "1G3|", "3G3|", "5G30|" }) do
+    eq(order, on(order, cell .. "\\k", "ascii"))
+  end
+  local blank = { "+---+", "|   |", "+---+" }
+  eq(blank, on(blank, "2G3|\\k", "ascii"))
+end)
+
+test("a marked row keeps the lines of its box", function()
+  eq(
+    {
+      "+------+     +------------+     +------+",
+      "| User |     | Order      |     | Item |",
+      "+------+     +------------+     +------+",
+      "| id   |<----+ user_id FK +---->| id   |",
+      "+------+     +------------+     +------+",
+    },
+    edited({
+      "+------+     +---------+     +------+",
+      "| User |     | Order   |     | Item |",
+      "+------+     +---------+     +------+",
+      "| id   |<----+ user_id +---->| id   |",
+      "+------+     +---------+     +------+",
+    }, "4G16|\\k")
+  )
+end)
+
 test("lines follow a box with a title", function()
   local pair = {
     "+------+     +-------+",

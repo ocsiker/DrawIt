@@ -151,6 +151,18 @@ adds the line below the first row. The other keys treat it as one box: `\a` conn
 it, `\m` moves it, `\d` erases it, and `o` adds a row. A line that you draw across a box
 yourself, from side to side, works the same way.
 
+`\k` marks the row at the cursor as a foreign key, and pressing it again removes the
+mark. The box gets wider if it has to:
+
+```
++---------+                +------------+
+| Order   |                | Order      |
++---------+                +------------+
+| id      |     \k  →      | id         |
+| user_id |                | user_id FK |
++---------+                +------------+
+```
+
 ## Adding rows
 
 While DrawIt is on, `o`, `O` and `<CR>` continue the lines and frames that cross the
@@ -311,6 +323,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>e` | move the start or end of a line along its box |
 | `<localleader>s` | box around the text at the cursor |
 | `<localleader>S` | box with a title: new, from the text or from the box at the cursor |
+| `<localleader>k` | mark the row at the cursor as a foreign key (`FK`), or remove the mark |
 | `<localleader>m` | move the frame around the cursor |
 | `<localleader>f` | fill the closed area around the cursor |
 | `o` `O` | add a row below or above; lines that cross it are continued |
