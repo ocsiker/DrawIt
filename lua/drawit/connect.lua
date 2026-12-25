@@ -18,6 +18,8 @@ local M = {}
 local TURN, LATE_TURN, CROSSING, BESIDE, OFF_CENTER, SIDEWAYS_FIRST = 6, 2, 15, 2, 1.25, 4
 -- For another place on the side than before, also if a line goes on in the box.
 local OTHER_DOOR, BROKEN = 4, 40
+-- For a line without an arrowhead at the mark of a condition, which has to move.
+local AT_MARK = 20
 -- For a corner that touches another line, where it looks joined to it.
 local TOUCHING = 8
 -- How far around the two boxes to look.
@@ -76,8 +78,9 @@ end
 -- The cells on a box where a line can start in each direction, with the cost of
 -- not being in the middle. Corners and cells with a line already are left out.
 -- With `old`, the door that was used before is best, or the only one if `fixed`.
+-- `head` says whether the line has an arrowhead there.
 -- `rate` returns the cost of a door instead, or nil if it must not be used.
-local function doors(canvas, box, old, fixed, rate)
+local function doors(canvas, box, old, fixed, rate, head)
   local result = {}
   local other = 0
   if old then
@@ -92,10 +95,11 @@ local function doors(canvas, box, old, fixed, rate)
     local arms = glyphs.arms(canvas:get(row, col))
     local vertical, horizontal = arms[1] + arms[3] > 0, arms[2] + arms[4] > 0
     local sideways = dir == "left" or dir == "right"
+    local at_mark = not head and canvas:is_condition(row, col) and AT_MARK or 0
     if old and old.row == row and old.col == col and old.dir == dir then
       result[#result + 1] = { row = row, col = col, dir = dir, cost = 0 }
     elseif not (old and fixed) and vertical == sideways and horizontal ~= sideways then
-      result[#result + 1] = { row = row, col = col, dir = dir, cost = rated or off * OFF_CENTER + other }
+      result[#result + 1] = { row = row, col = col, dir = dir, cost = rated or off * OFF_CENTER + other + at_mark }
     end
   end
   local middle_row, middle_col = (box.row0 + box.row1) / 2, (box.col0 + box.col1) / 2
@@ -117,6 +121,8 @@ end
 ---@field rate_from? fun(row: integer, col: integer, dir: string): number? the cost of
 ---  a door, nil if it must not be used
 ---@field rate_to? fun(row: integer, col: integer, dir: string): number?
+---@field head_from? boolean whether there is an arrowhead
+---@field head_to? boolean
 ---@field symbol_from? boolean whether to go straight for the length of a symbol first
 ---@field symbol_to? boolean
 
@@ -211,7 +217,7 @@ function M.find_way(canvas, boxes, from, to, old)
       end
     end
   end
-  for _, door in ipairs(targets or doors(canvas, to, old.to, old.fixed, old.rate_to)) do
+  for _, door in ipairs(targets or doors(canvas, to, old.to, old.fixed, old.rate_to, old.head_to)) do
     local out = dirs[door.dir]
     local kept = old.symbol_to and straight(door) or nil
     if kept or not old.symbol_to then
@@ -224,7 +230,7 @@ function M.find_way(canvas, boxes, from, to, old)
   local is_relation = old.symbol_from or old.symbol_to
   local queue, done = new_queue(), {}
   local apart = from.row1 < to.row0 or from.row0 > to.row1
-  for _, door in ipairs(doors(canvas, from, old.from, old.fixed, old.rate_from)) do
+  for _, door in ipairs(doors(canvas, from, old.from, old.fixed, old.rate_from, old.head_from)) do
     local d = dirs[door.dir]
     local kept = old.symbol_from and straight(door) or nil
     local away = kept and #kept + 1 or 1
@@ -249,9 +255,9 @@ function M.find_way(canvas, boxes, from, to, old)
 
   -- Straight from one symbol to the other, less room is enough.
   if old.symbol_from and old.symbol_to then
-    for _, door in ipairs(doors(canvas, from, old.from, old.fixed, old.rate_from)) do
+    for _, door in ipairs(doors(canvas, from, old.from, old.fixed, old.rate_from, old.head_from)) do
       local d = dirs[door.dir]
-      for _, other in ipairs(doors(canvas, to, old.to, old.fixed, old.rate_to)) do
+      for _, other in ipairs(doors(canvas, to, old.to, old.fixed, old.rate_to, old.head_to)) do
         local rows, cols = other.row - door.row, other.col - door.col
         local distance = rows * d.row + cols * d.col
         local faces = other.dir == d.opposite and rows == distance * d.row and cols == distance * d.col
@@ -498,7 +504,7 @@ function M.connect(state, opts)
     return nil
   end
 
-  local cells, dir = M.find_way(canvas, boxes, from, to)
+  local cells, dir = M.find_way(canvas, boxes, from, to, { head_to = opts.arrow })
   if not cells then
     return "there is no room for a line between these boxes"
   end

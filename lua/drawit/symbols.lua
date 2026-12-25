@@ -132,7 +132,7 @@ function M.find(canvas, cells)
   local found, places = {}, {}
   local function part(cell)
     local real = canvas:real(cell[1], cell[2])
-    if real == canvas:get(cell[1], cell[2]) then
+    if real == canvas:get(cell[1], cell[2]) or canvas:is_condition(cell[1], cell[2]) then
       return nil
     end
     return real == "o" and "ring" or glyphs.heads[real] and "fork" or "bar"

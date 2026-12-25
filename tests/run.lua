@@ -1354,6 +1354,81 @@ test("repair a box with a title", function()
   eq(stacked, on(stacked, "2G2|\\j", "ascii"))
 end)
 
+-- boxes for a condition ------------------------------------------------------
+
+-- Like on(), but in a new buffer, so that edits are not compared with older text.
+local function fresh(content, input)
+  vim.cmd.enew({ bang = true })
+  vim.cmd.redraw()
+  return on(content, input, "ascii")
+end
+
+local stock = { "", "+----[?]----+", "| In stock? |", "+-----------+" }
+
+test("a new box for a condition", function()
+  eq(vim.list_slice(stock, 2), titled({ "" }, "\\i", "In stock?"))
+  eq({ 2, 3 }, { vim.fn.line("."), vim.fn.virtcol(".") })
+  eq({ "╔══[?]══╗", "║ Còn?  ║", "╚═══════╝" }, titled({ "" }, "\\i", "Còn?", "double"))
+  eq({ "text", "", "+--[?]--+", "| a     |", "| b     |", "+-------+" }, titled({ "text", "" }, "2G\\i", "a | b"))
+  eq({ "" }, titled({ "" }, "\\i", nil))
+end)
+
+test("a condition from text, a selection and a box", function()
+  eq(vim.list_slice(stock, 2), on({ "In stock?" }, "\\i", "ascii"))
+  eq({ "┌───[?]────┐", "│ a b c    │", "│ next one │", "└──────────┘" }, on({ "a b c", "next one" }, "VG\\i"))
+  local plain = { "", "+-----------+", "| In stock? |", "+-----------+" }
+  eq(stock, on(plain, "3G4|\\i", "ascii"))
+  eq({ 3, 4 }, { vim.fn.line("."), vim.fn.virtcol(".") })
+  eq(plain, on(stock, "3G4|\\i", "ascii"))
+  eq(plain, on(stock, "2G7|\\i", "ascii"))
+  eq({ "+--[?]--+", "| a     |", "+-------+" }, on({ "+---+", "| a |", "+---+" }, "2G3|\\i", "ascii"))
+end)
+
+test("move, erase, edit and repair a condition", function()
+  for _, cell in ipairs({ "3G4|", "2G7|" }) do
+    local moved = { "", "" }
+    for i = 2, 4 do
+      moved[#moved + 1] = "  " .. stock[i]
+    end
+    eq(moved, fresh(stock, cell .. "\\m2lj<CR>"))
+    eq({ "", "", "", "" }, fresh(stock, cell .. "\\d"))
+    eq({ "", "", "  In stock?", "" }, fresh(stock, cell .. "\\D"))
+  end
+  eq({ "", "", "  In stock?", "" }, fresh(stock, "2G7|\\x"))
+  local wide = { "", "+------[?]------+", "| In stock? now |", "+---------------+" }
+  eq(wide, fresh(stock, "3G11|a now<Esc>"))
+  eq(stock, fresh(stock, "3G11|a now<Esc>u"))
+  eq({ stock[1], stock[2], stock[3], "| b         |", stock[4] }, fresh(stock, "3G3|ob<Esc>"))
+  eq(stock, fresh({ "", stock[2], "| In stock?   |", stock[4] }, "3G3|\\j"))
+end)
+
+test("connect conditions", function()
+  local content = { "+-----+", "| Bat |", "+-----+", "", "", stock[2] .. "   +---+", stock[3] .. "   | b |", stock[4] .. "   +---+" }
+  local function result(rows)
+    return vim.list_extend(vim.deepcopy(rows), { content[7], content[8] })
+  end
+  -- An arrow can point at the mark, a line moves it aside.
+  eq(result({ "+-----+", "| Bat |", "+--+--+", "   |", "   v", content[6] }), fresh(content, "2G3|\\aa"))
+  eq(
+    result({ "+-----+", "| Bat |", "+--+--+", "   |", "   |", "+--+-[?]----+   +---+" }),
+    fresh(content, "2G3|\\la")
+  )
+  eq("| In stock? +-->| b |", fresh(vim.list_slice(content, 6), "2G3|\\aa")[2])
+end)
+
+test("the mark of a condition moves aside for a line and comes back", function()
+  local drawn = { "      |", "+-[?]-+-----+", stock[3], stock[4] }
+  eq(drawn, fresh(stock, "1G7|J"))
+  eq(stock, fresh(stock, "1G7|J1G7|\\x"))
+  eq(stock, fresh(stock, "2G1|12L"))
+end)
+
+test("[?] in text is not a condition", function()
+  local content = { "a[?]b [?]", "---[?]---", stock[2], "| x [?] y   |", stock[4] }
+  local expected = { content[1], content[2], "", content[3], content[4], content[5] }
+  eq(expected, on(content, "4G3|\\mj<CR>", "ascii"))
+end)
+
 test("mark a row as a foreign key", function()
   local order = { "+---------+", "| Order   |", "+---------+", "| id      |", "| user_id |", "+---------+" }
   local marked = {

@@ -3,6 +3,8 @@
 local Canvas = require("drawit.canvas")
 local brush = require("drawit.brush")
 local columns = require("drawit.columns")
+local condition = require("drawit.condition")
+local condition_mark = require("drawit.condition_mark")
 local config = require("drawit.config")
 local connect = require("drawit.connect")
 local draw = require("drawit.draw")
@@ -164,6 +166,16 @@ local actions = {
     desc = "Box with title",
     run = function(state)
       local problem = titled.titled(selected_cells(), state)
+      if problem then
+        notify.warn(problem)
+      end
+    end,
+  },
+  condition = {
+    mode = { "n", "x" },
+    desc = "Box for a condition",
+    run = function(state)
+      local problem = condition.condition(selected_cells(), state)
       if problem then
         notify.warn(problem)
       end
@@ -410,7 +422,12 @@ local function drawing(state, run)
     return run(state)
   end
   state.align()
+  local buf = vim.api.nvim_get_current_buf()
+  local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local result = run(state)
+  if vim.api.nvim_get_current_buf() == buf then
+    condition_mark.center_changed(before)
+  end
   state.settle()
   return result
 end
