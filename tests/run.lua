@@ -1265,6 +1265,51 @@ test("insert mode", function()
   eq({ "---" }, lines())
 end)
 
+test("Q, E, A and D draw in insert mode", function()
+  start({ "", "", "", "", "" })
+  keys("gg3|iAADDEEQQ<Esc>")
+  eq({ "  X", " / \\", "X   X", " \\ /", "  X" }, lines())
+  drawit.stop()
+  eq("", vim.fn.maparg("D", "i"))
+  keys("Go<C-u>D<Esc>")
+  eq("D", lines()[6])
+end)
+
+test("Q, E, A and D are typed as text", function()
+  local function typed(content, input)
+    vim.cmd.enew({ bang = true })
+    start(content)
+    keys(input)
+    return lines()
+  end
+  -- in a box, also after its side was pushed away
+  eq(
+    { "+---------+", "| Admin   |", "| QA,  ED |", "+---------+" },
+    typed({ "+---+", "|   |", "|   |", "+---+" }, "2G3|iAdmin<Esc>3G3|iQA,  ED<Esc>")
+  )
+  -- next to text, and as in a macro
+  eq({ "ID Date" }, typed({ "" }, "iID Date<Esc>"))
+  eq({ "Dxy" }, typed({ "xy" }, "iD<Esc>"))
+  eq({ "Ab" }, typed({ "" }, "i<C-v>Ab<Esc>"))
+  -- in replace mode
+  eq({ "D" }, typed({ "" }, "RD<Esc>"))
+  -- two blanks after text, and in a frame around another box
+  eq({ "ab  \\", "     \\" }, typed({ "ab  " }, "AD<Esc>"))
+  eq(
+    { "+---------+", "| +-+ \\   |", "| | |  \\  |", "| +-+     |", "+---------+" },
+    typed({ "+---------+", "| +-+     |", "| | |     |", "| +-+     |", "+---------+" }, "2G7|iD<Esc>")
+  )
+end)
+
+test("keys for diagonals in insert mode can be changed", function()
+  drawit.setup({ keymaps = { insert_draw_down_right = "<M-d>", insert_draw_up_left = false } })
+  start()
+  eq("", vim.fn.maparg("Q", "i"))
+  eq("", vim.fn.maparg("D", "i"))
+  keys("i<M-d><Esc>")
+  eq({ "\\", " \\" }, lines())
+end)
+
 -- mouse, in a child process because it needs a UI -----------------------------
 
 -- boxes with a title ---------------------------------------------------------
