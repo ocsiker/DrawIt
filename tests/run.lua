@@ -1151,6 +1151,76 @@ test("the inner of two frames moves", function()
   )
 end)
 
+local sloped = { "+---+", "| a |", "+---+", "     \\", "      \\", "       \\", "        +---+", "        | b |", "        +---+" }
+
+test("a slope that starts at a box leaves its side whole", function()
+  local pair = { "+---+", "| a |", "+---+", "", "", "", "        +---+", "        | b |", "        +---+" }
+  eq(sloped, on(pair, "3G5|iDDDD<Esc>", "ascii"))
+  eq({ "+---+", "| a |", "+---+", "   \\", "    \\" }, on({ "+---+", "| a |", "+---+", "", "" }, "3G3|iDD<Esc>", "ascii"))
+end)
+
+test("slopes follow a moved frame", function()
+  local wide = {
+    "+---+",
+    "| a |",
+    "+---+",
+    "     --",
+    "       \\--",
+    "          \\-",
+    "            +---+",
+    "            | b |",
+    "            +---+",
+  }
+  eq(wide, on(sloped, "8G11|\\m4l<CR>", "ascii"))
+  eq(sloped, on(sloped, "8G11|\\m4l<CR>\\m4h<CR>", "ascii"))
+  eq(sloped, on(sloped, "8G11|\\m4l<Esc>", "ascii"))
+  eq(sloped, on(sloped, "8G11|\\m4l4h<CR>", "ascii"))
+  eq({
+    "    +---+",
+    "    | a |",
+    "    +---+",
+    "         /",
+    "        /",
+    "       /",
+    "        +---+",
+    "        | b |",
+    "        +---+",
+  }, on(sloped, "2G3|\\m4l<CR>", "ascii"))
+end)
+
+test("a slope is taken up to its next bend", function()
+  eq(
+    { "  +---+", "  | a |", "  +---+", "       |", "       |     +---+", "       ----->| b |", "             +---+" },
+    on({ "+---+", "| a |", "+---+", "     \\", "      \\      +---+", "       ----->| b |", "             +---+" }, "2G3|\\m2l<CR>", "ascii")
+  )
+end)
+
+test("a side with a slope in it is closed when the frame is moved", function()
+  local result = on({ "+---+", "| a |", "+-\\-+", "   \\", "    \\", "" }, "2G3|\\ml<CR>", "ascii")
+  eq({ " +---+", " | a |", " +---+" }, vim.list_slice(result, 1, 3))
+end)
+
+test("a diamond moves without the text around it, and its lines follow", function()
+  eq(
+    { "ab       cd", "      X", "     / \\", "ef  X a X  gh", "     \\ /", "      X" },
+    on({ "ab   X   cd", "    / \\", "   X a X", "ef  \\ /    gh", "     X", "" }, "3G6|\\mlj<CR>", "ascii")
+  )
+  local arrow = { "  X", " / \\      +---+", "X a X---->| b |", " \\ /      +---+", "  X" }
+  eq(
+    { "   X", "  / \\     +---+", " X a X--->| b |", "  \\ /     +---+", "   X" },
+    on(arrow, "3G3|\\ml<CR>", "ascii")
+  )
+  eq(
+    { "  X", " / \\        +---+", "X a X------>| b |", " \\ /        +---+", "  X" },
+    on(arrow, "3G13|\\m2l<CR>", "ascii")
+  )
+end)
+
+test("a slash next to a box is text", function()
+  eq({ "+---+", "| a |  x/y", "+---+/ or" }, vim.list_slice(on({ "+---+", "| a |  x/y", "+---+/ or", "" }, "2G3|\\mj<Esc>", "ascii"), 1, 3))
+  eq("     / or", on({ "+---+", "| a |  x/y", "+---+/ or", "", "", "" }, "2G3|\\m3j<CR>", "ascii")[3])
+end)
+
 test("move a selection with its connections", function()
   eq({ "", " ┌─┐  ┌─┐", " │a├─>│b│", " └─┘  └─┘" }, on({ "┌─┐  ┌─┐", "│a├─>│b│", "└─┘  └─┘" }, "V2j\\mjl<CR>"))
 end)

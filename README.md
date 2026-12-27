@@ -328,8 +328,24 @@ and find a new way around other frames:
                                              +---+
 ```
 
-If there is no way to the new place, a line stays where it was. Sloped lines
-always do. To move several frames, select them first and then press `\m`.
+If there is no way to the new place, a line stays where it was.
+
+Sloped lines, such as those drawn with `Q` `E` `A` `D` in insert mode, follow too, up to
+their next bend. Any closed shape made of them moves like a frame:
+
+```
++---+                          +---+
+| a |                          | a |
++---+                          +---+
+     \                              --
+      \               \m4l →         \--
+       \                                \-
+        +---+                             +---+
+        | b |                             | b |
+        +---+                             +---+
+```
+
+To move several frames, select them first and then press `\m`.
 
 ## Erasing
 

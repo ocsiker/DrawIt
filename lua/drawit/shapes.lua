@@ -26,9 +26,11 @@ local function straight(canvas, row0, col0, row1, col1, mode)
   end
 end
 
--- Bresenham's algorithm, always from top to bottom. `level` replaces the
--- horizontal character of a flat slope.
-local function sloped(canvas, row0, col0, row1, col1, mode, level)
+---Bresenham's algorithm, always from top to bottom, so that a line consists of the
+---same cells from both ends. `level` replaces the horizontal character of a flat
+---slope.
+---@return { [1]: integer, [2]: integer, [3]: string }[] cells with their characters
+function M.slope(row0, col0, row1, col1, mode, level)
   if row0 > row1 then
     row0, col0, row1, col1 = row1, col1, row0, col0
   end
@@ -45,7 +47,7 @@ local function sloped(canvas, row0, col0, row1, col1, mode, level)
   local long, short = math.max(width, height), math.min(width, height)
   local row, col = row0, col0
   local fraction = 2 * short - long
-  canvas:set(row, col, plain)
+  local cells = { { row, col, plain } }
   for _ = 1, long do
     local char = plain
     if fraction >= 0 then
@@ -63,7 +65,14 @@ local function sloped(canvas, row0, col0, row1, col1, mode, level)
       row = row + 1
     end
     fraction = fraction + 2 * short
-    canvas:set(row, col, char)
+    cells[#cells + 1] = { row, col, char }
+  end
+  return cells
+end
+
+local function sloped(canvas, row0, col0, row1, col1, mode, level)
+  for _, cell in ipairs(M.slope(row0, col0, row1, col1, mode, level)) do
+    canvas:set(cell[1], cell[2], cell[3])
   end
 end
 

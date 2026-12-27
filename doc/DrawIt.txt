@@ -296,8 +296,9 @@ moved.
 <localleader>m		Move the frame around the cursor with everything in
 			it. Lines that lead to it follow, with their arrowheads
 			and text (see |drawit-label|), and go around other
-			boxes. Sloped lines are left behind, and those for
-			which there is no way.
+			boxes. Sloped lines follow up to their next bend. Those
+			for which there is no way are left behind. A closed
+			shape of sloped lines moves like a frame.
 {Visual}<localleader>m	Move the selection. Blanks in it are transparent. Lines
 			from boxes in it to others follow.
 
