@@ -1,5 +1,6 @@
 -- Telling text from drawing, for letters that draw in insert mode.
 local Canvas = require("drawit.canvas")
+local config = require("drawit.config")
 local glyphs = require("drawit.glyphs")
 local jump = require("drawit.jump")
 local lines = require("drawit.lines")
@@ -15,6 +16,15 @@ end
 
 local function is_slope(canvas, row, col)
   local char = canvas:get(row, col)
+  -- A single stroke is one if it leads away from a line, such as a side of a box.
+  local chars = config.options.chars
+  for _, step in ipairs({ char == chars.down_right and 1 or false, char == chars.down_left and -1 or false }) do
+    for _, sign in ipairs(step and { 1, -1 } or {}) do
+      if lines.is_line(canvas, row + sign, col + sign * step) then
+        return true
+      end
+    end
+  end
   -- Neither text nor a level or upright line.
   return lines.is_line(canvas, row, col)
     and not glyphs.heads[char]

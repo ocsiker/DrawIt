@@ -78,6 +78,16 @@ local function finish(canvas, row, col)
   Canvas.set_cursor(row, col)
 end
 
+-- Draws a part of a slope. Straight lines stay whole, so that a slope can start at
+-- the side of a box without leaving a gap in it.
+local function stroke(canvas, row, col, slope, mode)
+  local char = canvas:get(row, col)
+  local arms = glyphs.arms(char)
+  if arms[1] + arms[2] + arms[3] + arms[4] == 0 then
+    canvas:set(row, col, glyphs.cross_diagonal(char, slope, mode))
+  end
+end
+
 ---@param dir string a straight or diagonal direction
 ---@param count integer
 ---@param state drawit.State
@@ -94,8 +104,8 @@ function M.draw(dir, count, state)
       canvas:set(from, col, " ")
       canvas:set(to_row, to_col, " ")
     elseif d.slope then
-      canvas:set(from, col, glyphs.cross_diagonal(canvas:get(from, col), d.slope, state.mode))
-      canvas:set(to_row, to_col, glyphs.cross_diagonal(canvas:get(to_row, to_col), d.slope, state.mode))
+      stroke(canvas, from, col, d.slope, state.mode)
+      stroke(canvas, to_row, to_col, d.slope, state.mode)
     else
       M.connect(canvas, from, col, dir, state.mode)
     end

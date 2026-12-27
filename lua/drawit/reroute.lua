@@ -21,6 +21,7 @@ local M = {}
 ---@field to_moves boolean whether that one is moved too
 ---@field to_door? table
 ---@field point? table the cell at the other end, if there is no box
+---@field point_moves? boolean whether that is at a shape that is moved, and not the box
 ---@field heads { near?: string, far?: string } arrowheads at its ends
 ---@field symbols { near?: drawit.Relation, far?: drawit.Relation }
 ---@field rate? { near?: function, far?: function } which doors to use, see drawit.Ends
@@ -117,7 +118,9 @@ local function take(canvas, boxes, moves, wanted)
             link.to = nil
           end
         else
-          link.point = { row = last[1], col = last[2], dir = head_far and last.dir or nil }
+          -- If it ends at something, such as a diamond, it still has to do so.
+          local beyond = canvas:get(last[1] + d.row, last[2] + d.col)
+          link.point = { row = last[1], col = last[2], dir = (head_far or beyond ~= " ") and last.dir or nil }
         end
         junctions[id({ line.door.row, line.door.col })] = { line.door.row, line.door.col }
 
@@ -164,15 +167,21 @@ end
 
 ---Takes the lines off that lead from the boxes in a region to somewhere else.
 ---@param r { row0: integer, col0: integer, row1: integer, col1: integer }
+---@param members? table<string, boolean> its cells, if it is a shape such as a diamond
 ---@return drawit.Link[]
-function M.take(r)
+function M.take(r, members)
   local canvas = Canvas.new()
   local function moves(box)
     return is_in(r, box)
   end
-  return take(canvas, jump.boxes(canvas), moves, function(box, line)
+  local function ends_at_shape(line)
+    local last = line.cells[#line.cells]
+    local d = dirs[last.dir]
+    return members and not line.to and members[(last[1] + d.row) .. ":" .. (last[2] + d.col)]
+  end
+  local taken = take(canvas, jump.boxes(canvas), moves, function(box, line)
     if not moves(box) then
-      return false
+      return ends_at_shape(line)
     end
     for _, cell in ipairs(line.cells) do
       if not links.inside(r, cell[1], cell[2]) then
@@ -181,6 +190,10 @@ function M.take(r)
     end
     return false
   end)
+  for _, link in ipairs(taken) do
+    link.point_moves = not moves(link.box)
+  end
+  return taken
 end
 
 ---Takes the line at a cell off, seen from the box whose end of it is closer.
@@ -280,6 +293,10 @@ end
 -- no way. With `moved`, boxes may move to make room; it is called with all boxes
 -- before and after that.
 local function draw(link, row, col, moved)
+  local point_row, point_col = 0, 0
+  if link.point_moves then
+    point_row, point_col, row, col = row, col, 0, 0
+  end
   local canvas = Canvas.new()
   local boxes = jump.boxes(canvas)
   local near = find_box(boxes, link.box, row, col)
@@ -287,7 +304,8 @@ local function draw(link, row, col, moved)
   local far
   if link.point then
     local point = link.point
-    far = { row0 = point.row, row1 = point.row, col0 = point.col, col1 = point.col, dir = point.dir }
+    local r, c = point.row + point_row, point.col + point_col
+    far = { row0 = r, row1 = r, col0 = c, col1 = c, dir = point.dir }
   else
     far = find_box(boxes, link.to, to_row, to_col)
   end
@@ -497,8 +515,8 @@ function M.put(taken, row, col, final)
   local index, before
   if final and taken[1] then
     local boxes = jump.boxes(Canvas.new())
-    before = find_box(boxes, taken[1].box, row, col)
-    index = index_of(boxes, before)
+    before = not taken[1].point_moves and find_box(boxes, taken[1].box, row, col) or nil
+    index = before and index_of(boxes, before)
   end
   local drawn, stuck = {}, {}
   for _, link in ipairs(taken) do

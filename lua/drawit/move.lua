@@ -7,6 +7,7 @@ local keyloop = require("drawit.keyloop")
 local lines = require("drawit.lines")
 local notify = require("drawit.notify")
 local reroute = require("drawit.reroute")
+local slopes = require("drawit.slopes")
 
 local api, fn = vim.api, vim.fn
 local M = {}
@@ -112,7 +113,8 @@ end
 
 ---Lifts a block off the buffer. Call M.to() to put it down.
 ---@param r { row0: integer, col0: integer, row1: integer, col1: integer }
----@param opts { opaque: boolean, frame?: boolean }
+---@param opts { opaque: boolean, frame?: boolean, members?: table<string, boolean> }
+---  `members` are the cells that are moved, if not all in the region
 ---@return drawit.Drag
 function M.lift(r, opts)
   local canvas = Canvas.new()
@@ -132,7 +134,14 @@ function M.lift(r, opts)
   end
   for row = r.row0, r.row1 do
     for col = r.col0, r.col1 do
-      canvas:set(row, col, " ")
+      if not opts.members or opts.members[slopes.key(row, col)] then
+        canvas:set(row, col, " ")
+      else
+        -- This is skipped when the block is put down.
+        for _, cells in ipairs({ block, detached }) do
+          cells[row - r.row0 + 1][col - r.col0 + 1] = ""
+        end
+      end
     end
   end
   for _, cell in ipairs(stay or {}) do
@@ -193,6 +202,43 @@ function M.cancel(drag)
   api.nvim_buf_set_lines(0, drag.count, -1, false, {})
 end
 
+-- The cells of a frame that is not a rectangle, such as a diamond: all that cannot
+-- be reached from outside without crossing its lines.
+local function members_of(canvas, r, area)
+  local function is_outline(row, col)
+    if not lines.is_line(canvas, row, col) then
+      return false
+    end
+    for dr = -1, 1 do
+      for dc = -1, 1 do
+        if area[slopes.key(row + dr, col + dc)] then
+          return true
+        end
+      end
+    end
+    return false
+  end
+  local outside, stack = {}, { { r.row0 - 1, r.col0 - 1 } }
+  while #stack > 0 do
+    local row, col = unpack(table.remove(stack))
+    local within = row >= r.row0 - 1 and row <= r.row1 + 1 and col >= r.col0 - 1 and col <= r.col1 + 1
+    if within and not outside[slopes.key(row, col)] and not is_outline(row, col) then
+      outside[slopes.key(row, col)] = true
+      for _, d in pairs(dirs) do
+        stack[#stack + 1] = { row + d.row, col + d.col }
+      end
+    end
+  end
+  local members, all = {}, true
+  for row = r.row0, r.row1 do
+    for col = r.col0, r.col1 do
+      members[slopes.key(row, col)] = not outside[slopes.key(row, col)] or nil
+      all = all and not outside[slopes.key(row, col)]
+    end
+  end
+  return not all and members or nil
+end
+
 -- The area a cell lies in, if lines close it off on all sides.
 local function enclosure(canvas, row, col)
   local count = api.nvim_buf_line_count(0)
@@ -214,7 +260,7 @@ local function enclosure(canvas, row, col)
       end
     end
   end
-  return { row0 = r.row0 - 1, col0 = r.col0 - 1, row1 = r.row1 + 1, col1 = r.col1 + 1 }, size
+  return { row0 = r.row0 - 1, col0 = r.col0 - 1, row1 = r.row1 + 1, col1 = r.col1 + 1 }, size, seen
 end
 
 -- The whole box if a frame is only a part of it, such as the title.
@@ -234,25 +280,33 @@ local function whole(canvas, frame)
 end
 
 ---The smallest frame around the cursor, or the one the cursor is on.
-function M.frame()
-  local canvas = Canvas.new()
+---@param canvas drawit.Canvas
+---@return table? frame
+---@return table<string, boolean>? members its cells, if it is not a rectangle
+function M.frame(canvas)
   local row, col = Canvas.cursor()
+  local best, best_size, best_area
   if not lines.is_line(canvas, row, col) then
-    return whole(canvas, (enclosure(canvas, row, col)))
+    best, best_size, best_area = enclosure(canvas, row, col)
+    if best then
+      return whole(canvas, best), members_of(canvas, best, best_area)
+    end
+    return nil
   end
-  local best, best_size
   for dr = -1, 1 do
     for dc = -1, 1 do
       local y, x = row + dr, col + dc
       if y >= 1 and x >= 1 and not lines.is_line(canvas, y, x) then
-        local frame, size = enclosure(canvas, y, x)
+        local frame, size, area = enclosure(canvas, y, x)
         if frame and (not best or size < best_size) then
-          best, best_size = frame, size
+          best, best_size, best_area = frame, size, area
         end
       end
     end
   end
-  return whole(canvas, best)
+  if best then
+    return whole(canvas, best), members_of(canvas, best, best_area)
+  end
 end
 
 ---Moves the frame at the cursor, or a selection, with the keyboard.
@@ -274,19 +328,47 @@ function M.interactive(region)
       r.col1 = math.max(r.col1, #canvas:row(row))
     end
   end
-  r = r or M.frame()
+  local original = reroute.snapshot()
+  local canvas = Canvas.new()
+  local closed, members = {}, nil
+  if not r then
+    closed = slopes.close_sides(canvas)
+    r, members = M.frame(canvas)
+  end
   if not r then
     return "there is no closed frame around the cursor, select what to move instead"
   end
 
-  local original = reroute.snapshot()
-  local links = reroute.take(r)
-  local drag = M.lift(r, { opaque = not region, frame = not region })
+  canvas = Canvas.new()
+  for _, cell in ipairs(closed) do
+    if cell[1] >= r.row0 and cell[1] <= r.row1 and cell[2] >= r.col0 and cell[2] <= r.col1 then
+      canvas:set(cell[1], cell[2], cell[3])
+    end
+  end
+  local frames = { { box = r, members = members } }
+  if region then
+    frames = {}
+    for _, box in ipairs(jump.boxes(canvas)) do
+      if box.row0 >= r.row0 and box.row1 <= r.row1 and box.col0 >= r.col0 and box.col1 <= r.col1 then
+        frames[#frames + 1] = { box = box }
+      end
+    end
+  end
+  -- Slopes first: a flat one starts like a straight line.
+  local sloped = slopes.take(canvas, frames, { region = region and r })
+  canvas:commit()
+  local links = reroute.take(r, members)
+  if members then
+    canvas = Canvas.new()
+    vim.list_extend(sloped, slopes.take(canvas, frames, { straight = true }))
+    canvas:commit()
+  end
+  local drag = M.lift(r, { opaque = not region, frame = not region, members = members })
   M.to(drag, r.row0, r.col0)
   local plain = reroute.snapshot()
   -- Draws the lines to where the block is now.
   local function follow(final)
-    if #links == 0 then
+    if #links == 0 and #sloped == 0 then
       return
     end
     plain = reroute.snapshot()
@@ -298,7 +380,7 @@ function M.interactive(region)
       if final then
         cursor_row, cursor_col = cursor_row + row, cursor_col + col
       end
-      return problem
+      return slopes.put(sloped, drag.row - r.row0 + row, drag.col - r.col0 + col) or problem
     end
   end
   follow(false)
