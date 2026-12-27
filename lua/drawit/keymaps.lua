@@ -23,6 +23,7 @@ local rows = require("drawit.rows")
 local shapes = require("drawit.shapes")
 local surround = require("drawit.surround")
 local titled = require("drawit.titled")
+local typed = require("drawit.typed")
 
 local fn = vim.fn
 local M = {}
@@ -98,7 +99,9 @@ local function connector(desc, opts)
   }
 end
 
----@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean }>
+-- `insert`: also in insert mode with the option `insert_mode`. `typed`: if the key
+-- is a letter, it is typed where text is expected.
+---@type table<string, { mode: string|string[], desc: string, run: fun(state: drawit.State), insert?: boolean, typed?: boolean }>
 local actions = {
   toggle_erase = {
     mode = "n",
@@ -378,6 +381,17 @@ for _, dir in ipairs({ "left", "right", "up", "down", "up_left", "up_right", "do
   }
 end
 
+for _, dir in ipairs({ "up_left", "up_right", "down_left", "down_right" }) do
+  actions["insert_draw_" .. dir] = {
+    mode = "i",
+    typed = true,
+    desc = "Draw " .. dir:gsub("_", " "),
+    run = function(state)
+      draw.draw(dir, 1, state)
+    end,
+  }
+end
+
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
   actions["move_" .. dir] = {
     mode = "n",
@@ -456,14 +470,43 @@ local function drawing(state, run)
   return result
 end
 
+---@type table<integer, drawit.State> by buffer
+local active = {}
+
+-- Types a letter or runs its action. The letter has to come from an expression
+-- mapping, because plugins for typing Vietnamese ignore it if it is fed.
+local function type_or_run(name, key, state)
+  return function()
+    if typed.is_text(state.before()) then
+      return key == "<" and "<lt>" or key
+    end
+    return ("<Cmd>lua require('drawit.keymaps').run_typed(%q, %d)<CR>"):format(name, key:byte())
+  end
+end
+
+---Runs the action of a letter, unless it turns out to be text: the expression
+---mapping can be evaluated before the characters typed just before are in the
+---buffer, as in a macro.
+---@param name string
+---@param byte integer
+function M.run_typed(name, byte)
+  local state = active[vim.api.nvim_get_current_buf()]
+  if not state or typed.is_text(state.before()) then
+    vim.api.nvim_feedkeys(string.char(byte), "in", false)
+    return
+  end
+  drawing(state, actions[name].run)
+end
+
 ---Sets the mappings. Can be called again to take back keys that something else
 ---has mapped in the meantime.
 ---@param buf integer
 ---@param state drawit.State
 function M.set(buf, state)
   local options = config.options
+  active[buf] = state
 
-  local function map(mode, lhs, rhs, desc)
+  local function map(mode, lhs, rhs, desc, expr)
     lhs = M.expand(lhs)
     local id = mode .. lhs
     local current = vim.api.nvim_buf_call(buf, function()
@@ -474,7 +517,13 @@ function M.set(buf, state)
       return
     end
     state.maps[id] = { mode = mode, lhs = lhs, previous = mapped and current or nil }
-    vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, nowait = true, desc = "DrawIt: " .. desc })
+    vim.keymap.set(mode, lhs, rhs, {
+      buffer = buf,
+      silent = true,
+      nowait = true,
+      expr = expr,
+      desc = "DrawIt: " .. desc,
+    })
   end
 
   for name, keys in pairs(options.keymaps or {}) do
@@ -484,7 +533,11 @@ function M.set(buf, state)
     end
     for _, lhs in ipairs(type(keys) == "table" and keys or { keys or nil }) do
       for _, mode in ipairs(type(action.mode) == "table" and action.mode or { action.mode }) do
-        map(mode, lhs, run, action.desc)
+        if action.typed and lhs:match("^[\33-\126]$") then
+          map(mode, lhs, type_or_run(name, lhs, state), action.desc, true)
+        else
+          map(mode, lhs, run, action.desc)
+        end
       end
       if options.insert_mode and action.insert and lhs:match("^<.+>$") and not lhs:lower():find("leader>") then
         map("i", lhs, run, action.desc)
@@ -514,6 +567,7 @@ function M.del(buf, state)
     end
   end)
   state.maps = {}
+  active[buf] = nil
 end
 
 return M

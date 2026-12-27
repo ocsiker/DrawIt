@@ -440,8 +440,21 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>?` | list all keys |
 | `<localleader>q` | stop |
 
-Drawing diagonally has no keys by default, so that `E`, `A` and `D` do what they
-always do. To draw with them, choose keys yourself:
+In insert mode, these keys draw diagonally:
+
+| Key | Draws |
+| --- | --- |
+| `Q` `E` | up and to the left, up and to the right |
+| `A` `D` | down and to the left, down and to the right |
+
+They draw on blank space and go on from a slope. Next to text, at most one blank away,
+and in a box they are letters as always, so you can type `Order Date` or `ID`. A frame
+around other boxes counts as blank space. To start a word with one of them on blank
+space, press `<C-v>` first: `<C-v>A` types `A`. To turn a key off, set it to `false`,
+such as `keymaps = { insert_draw_up_left = false }`.
+
+In normal mode, `E`, `A` and `D` do what they always do. To draw with them there too,
+choose keys yourself:
 
 ```lua
 opts = {
