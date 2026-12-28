@@ -16,6 +16,11 @@ local M = {}
 local OTHER_PLACE, CROSSING = 6, 4
 -- For cells along a side of a box.
 local BESIDE = 4
+-- For a level or upright line that ends beyond a corner, where it misses the box.
+local MISSED = 15
+-- For a new line: cells that are not strokes, distance from the middle of a side,
+-- corners, and cells next to something else.
+local FLAT, OFF_CENTER, CORNER, CLOSE = 1, 0.5, 6, 3
 
 ---@class drawit.Frame
 ---@field box { row0: integer, col0: integer, row1: integer, col1: integer }
@@ -33,6 +38,7 @@ local BESIDE = 4
 ---@field stroke? string what it looks like if there is room for only one character
 ---@field mode drawit.Mode
 ---@field level? string the horizontal character of a flat slope
+---@field is_new? boolean whether it can start and end anywhere at its two boxes
 
 function M.key(row, col)
   return row .. ":" .. col
@@ -358,8 +364,10 @@ function M.take(canvas, frames, opts)
         local candidate = char ~= " " and not seen[M.key(row, col)] and not is_side(row, col)
         if candidate and (slope_of(char) or straight_of(char) or lines.heads[char]) then
           local how = touch(canvas, row, col, is_frame)
-          -- Straight lines that point at a side are taken off by reroute.lua.
-          local cells = how and trace(canvas, row, col, is_side, not opts.straight and is_joined(canvas, row, col, is_frame))
+          -- Straight lines that point at a side are taken off by reroute.lua, but not
+          -- "--" between two sides, which could be text elsewhere.
+          local is_other = lines.is_line(canvas, row, col) and is_joined(canvas, row, col, is_frame)
+          local cells = how and trace(canvas, row, col, is_side, not opts.straight and is_other)
           if cells and how ~= "stroke" and goes_on(canvas, cells, cells[1], is_side) then
             -- It only passes by.
             cells = nil
@@ -414,13 +422,50 @@ local function places(box, before)
   }
 end
 
+-- The cells beside the sides of a box that face another one.
+local function facing(box, other)
+  local middle_row, middle_col = (box.row0 + box.row1) / 2, (box.col0 + box.col1) / 2
+  local cells = {}
+  local row = other.row0 > box.row1 and box.row1 + 1 or other.row1 < box.row0 and box.row0 - 1 or nil
+  local col = other.col0 > box.col1 and box.col1 + 1 or other.col1 < box.col0 and box.col0 - 1 or nil
+  -- No room: these cells are beside the other box, not between the two.
+  row = row and (row < other.row0 or row > other.row1) and row or nil
+  col = col and (col < other.col0 or col > other.col1) and col or nil
+  if row then
+    for c = box.col0 - 1, box.col1 + 1 do
+      local corner = c < box.col0 or c > box.col1
+      cells[#cells + 1] = { row, c, cost = OFF_CENTER * math.abs(c - middle_col) + (corner and CORNER or 0) }
+    end
+  end
+  if col then
+    for r = box.row0, box.row1 do
+      local corner = r == box.row0 or r == box.row1
+      cells[#cells + 1] = { r, col, cost = OFF_CENTER * math.abs(r - middle_row) + (corner and CORNER or 0) }
+    end
+  end
+  return cells
+end
+
 local function shifted(box, row, col)
   return { row0 = box.row0 + row, col0 = box.col0 + col, row1 = box.row1 + row, col1 = box.col1 + col }
 end
 
-local function head_for(char, from, to)
+-- Whether a cell next to a box is diagonal to its corner.
+local function is_corner(box, cell)
+  return (cell[1] < box.row0 or cell[1] > box.row1) and (cell[2] < box.col0 or cell[2] > box.col1)
+end
+
+-- An arrowhead like `char` at the end of a line. It points at the box if it is
+-- beside one, and else in the direction of the line.
+local function head_for(char, from, to, box)
   local rows, cols = to[1] - from[1], to[2] - from[2]
-  local dir = math.abs(cols) > math.abs(rows) and (cols > 0 and "right" or "left") or rows > 0 and "down" or rows < 0 and "up"
+  local dir
+  if box and to[2] >= box.col0 and to[2] <= box.col1 then
+    dir = to[1] < box.row0 and "down" or "up"
+  elseif box and to[1] >= box.row0 and to[1] <= box.row1 then
+    dir = to[2] < box.col0 and "right" or "left"
+  end
+  dir = dir or math.abs(cols) > math.abs(rows) and (cols > 0 and "right" or "left") or rows > 0 and "down" or rows < 0 and "up"
   for other, other_dir in pairs(lines.heads) do
     if other_dir == dir and (#other == 1) == (#char == 1) then
       return other
@@ -477,11 +522,16 @@ local function put(canvas, boxes, slope, row, col)
     return cost
   end
 
-  local to_row, to_col = slope.to_moves and row or 0, slope.to_moves and col or 0
-  local before = { slope.near[1] + row, slope.near[2] + col, cost = 0 }
-  local far = { slope.far[1] + to_row, slope.far[2] + to_col, cost = 0 }
-  local starts = frame.members and { before } or places(now, before)
-  local ends = target and not slope.chars.far and places(target, far) or { far }
+  local starts, ends
+  if slope.is_new then
+    starts, ends = facing(now, target), facing(target, now)
+  else
+    local to_row, to_col = slope.to_moves and row or 0, slope.to_moves and col or 0
+    local before = { slope.near[1] + row, slope.near[2] + col, cost = 0 }
+    local far = { slope.far[1] + to_row, slope.far[2] + to_col, cost = 0 }
+    starts = frame.members and { before } or places(now, before)
+    ends = target and not slope.chars.far and places(target, far) or { far }
+  end
   local best, from, to
   for _, a in ipairs(starts) do
     for _, b in ipairs(ends) do
@@ -491,6 +541,28 @@ local function put(canvas, boxes, slope, row, col)
       end
       local cost = cost_of(cells)
       cost = cost and cost + a.cost + b.cost
+      if cost and #cells > 1 and (a[1] == b[1] or a[2] == b[2]) then
+        local missed = (not frame.members and is_corner(now, a) and 1 or 0) + (target and is_corner(target, b) and 1 or 0)
+        cost = cost + missed * MISSED
+        if slope.is_new and missed > 0 then
+          cost = nil
+        end
+      end
+      if cost and slope.is_new then
+        local rows, cols = math.abs(a[1] - b[1]), math.abs(a[2] - b[2])
+        cost = cost + FLAT * math.abs(rows - cols)
+        for _, cell in ipairs(cells) do
+          for _, step in ipairs({ -1, 1 }) do
+            local r, c = cell[1], cell[2] + step
+            if canvas:get(r, c) ~= " " and not is_wall(r, c) then
+              cost = cost + CLOSE
+            end
+          end
+        end
+        if #cells == 1 then
+          cost = nil
+        end
+      end
       if cost and (not best or cost < best.cost) then
         best, from, to = { cells = cells, cost = cost }, a, b
       end
@@ -503,10 +575,10 @@ local function put(canvas, boxes, slope, row, col)
   for _, cell in ipairs(best.cells) do
     local r, c, char = cell[1], cell[2], cell[3]
     if r == to[1] and c == to[2] then
-      char = slope.heads.far and head_for(slope.heads.far, from, to) or slope.chars.far or char
+      char = slope.heads.far and head_for(slope.heads.far, from, to, target) or slope.chars.far or char
     end
     if r == from[1] and c == from[2] then
-      char = slope.heads.near and head_for(slope.heads.near, to, from) or char
+      char = slope.heads.near and head_for(slope.heads.near, to, from, not frame.members and now or nil) or char
     end
     if #best.cells == 1 and not slope.heads.far and not slope.heads.near then
       char = slope.chars.far or slope.stroke or char
@@ -519,6 +591,26 @@ local function put(canvas, boxes, slope, row, col)
     end
   end
   return true
+end
+
+---Draws a sloped line from one box to another where it is closest to a diagonal.
+---@param canvas drawit.Canvas
+---@param boxes table[] all boxes
+---@param from table
+---@param to table
+---@param mode drawit.Mode
+---@param arrow boolean
+---@return boolean drawn false if there is no way
+function M.connect(canvas, boxes, from, to, mode, arrow)
+  local slope = {
+    frame = { box = from },
+    to = to,
+    chars = {},
+    heads = { far = arrow and ">" or nil },
+    mode = mode,
+    is_new = true,
+  }
+  return put(canvas, boxes, slope, 0, 0)
 end
 
 ---Draws the slopes again after their frames have moved.

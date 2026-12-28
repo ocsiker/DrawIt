@@ -48,7 +48,7 @@ M.defaults = {
     draw_right = { "<Right>", "L" },
     draw_up = { "<Up>", "K" },
     draw_down = { "<Down>", "J" },
-    draw_up_left = false, -- diagonals have keys in insert mode, so that E, A and D stay Vim's
+    draw_up_left = false, -- diagonals have no key, so that E, A and D stay Vim's
     draw_up_right = false,
     draw_down_left = false,
     draw_down_right = false,
@@ -102,12 +102,6 @@ M.defaults = {
 
     -- insert mode
     enter = "<CR>",
-    -- A letter draws only on blank space and on slopes. Next to text and in a box
-    -- it is typed, and always after <C-v>.
-    insert_draw_up_left = "Q",
-    insert_draw_up_right = "E",
-    insert_draw_down_left = "A",
-    insert_draw_down_right = "D",
 
     -- visual mode
     box = "<localleader>b",

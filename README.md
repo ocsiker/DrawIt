@@ -61,6 +61,22 @@ you can connect the box to several others. Outside a box, you choose both by let
    +-----------------+
 ```
 
+`\A` and `\L` do the same with one sloped line, as close to a diagonal as it gets:
+
+```
++---+
+| a |\
++---+ \
+       \
+        \
+         \ +---+
+          >| b |
+           +---+
+```
+
+It does not go around other boxes; if they are in the way, use `\a`. When you move one of
+the boxes with `\m`, the line follows.
+
 ### Text on a line
 
 Press `\t` on a line to write at both ends and in the middle, as for relations in a
@@ -330,7 +346,7 @@ and find a new way around other frames:
 
 If there is no way to the new place, a line stays where it was.
 
-Sloped lines, such as those drawn with `Q` `E` `A` `D` in insert mode, follow too, up to
+Sloped lines, such as those drawn with `\A`, follow too, up to
 their next bend. Any closed shape made of them moves like a frame:
 
 ```
@@ -431,7 +447,7 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>D` | erase only the sides of the box |
 | `<BS>` | toggle erase mode |
 | `<localleader>a` `<localleader>l` | arrow or line from the box at the cursor to another one |
-| `<localleader>A` `<localleader>L` | same, sloped |
+| `<localleader>A` `<localleader>L` | same, with one sloped line |
 | `<localleader>t` | text at the ends and in the middle of a line |
 | `<localleader>T` | hide or show the text on all lines |
 | `<localleader>C` + letter | color of the box at the cursor, or of the text on the line there |
@@ -456,21 +472,8 @@ Neovim's defaults; if you changed it, use your key instead of `\`.
 | `<localleader>?` | list all keys |
 | `<localleader>q` | stop |
 
-In insert mode, these keys draw diagonally:
-
-| Key | Draws |
-| --- | --- |
-| `Q` `E` | up and to the left, up and to the right |
-| `A` `D` | down and to the left, down and to the right |
-
-They draw on blank space and go on from a slope. Next to text, at most one blank away,
-and in a box they are letters as always, so you can type `Order Date` or `ID`. A frame
-around other boxes counts as blank space. To start a word with one of them on blank
-space, press `<C-v>` first: `<C-v>A` types `A`. To turn a key off, set it to `false`,
-such as `keymaps = { insert_draw_up_left = false }`.
-
-In normal mode, `E`, `A` and `D` do what they always do. To draw with them there too,
-choose keys yourself:
+Drawing diagonally has no keys by default, so that `E`, `A` and `D` do what they
+always do. To draw with them, choose keys yourself:
 
 ```lua
 opts = {
