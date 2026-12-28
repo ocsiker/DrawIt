@@ -1682,6 +1682,9 @@ local function child(content)
     eval = function(expr)
       return request("nvim_eval", expr)
     end,
+    lua = function(code, ...)
+      return request("nvim_exec_lua", code, { ... })
+    end,
     mode = function()
       return request("nvim_get_mode").mode
     end,
@@ -1701,6 +1704,54 @@ test("mouse: drag selects a block", function()
   c.input("\\b")
   eq({ " +---+", " |   |", " +---+", "" }, c.lines())
   c.close()
+end)
+
+test("Markdown does not hide the strokes of a slope", function()
+  local content = {
+    "",
+    "a \\* b",
+    "",
+    "+---+",
+    "| ế |\\-",
+    "+---+  \\-",
+    "         \\",
+    "          \\",
+    "         +---+",
+  }
+  -- What nvim-treesitter does, with things that could confuse the parser of queries.
+  local query = [[
+    ; a comment (
+    (inline_link ["[" "(" ")"] @conceal (#set! conceal ""))
+    ((backslash_escape) @conceal
+      (#offset! @conceal 0 0 0 -1)
+      (#set! conceal ""))
+    ((hard_line_break "\\" @conceal) (#set! conceal ""))
+  ]]
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir .. "/queries/markdown_inline", "p")
+  vim.fn.writefile(vim.split(query, "\n"), dir .. "/queries/markdown_inline/highlights.scm")
+  local c = child(content)
+  c.lua(
+    [[
+      vim.opt.rtp:prepend(...)
+      vim.cmd("DrawIt stop")
+      vim.bo.filetype = "markdown"
+      vim.wait(20)
+      vim.treesitter.start(0, "markdown")
+      vim.wo.conceallevel = 3
+      vim.wo.concealcursor = "nvic"
+      vim.cmd.redraw()
+    ]],
+    dir
+  )
+  local shown = {}
+  for row = 1, #content do
+    shown[row] = c.eval(("join(map(range(1, 20), 'screenstring(%d, v:val)'), '')"):format(row)):gsub("%s+$", "")
+  end
+  c.close()
+  -- Other escapes stay hidden.
+  content[2] = "a * b"
+  eq(content, shown)
 end)
 
 test("typed keys: lines follow while a frame moves, and one undo brings it back", function()

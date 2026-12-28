@@ -77,6 +77,9 @@ you can connect the box to several others. Outside a box, you choose both by let
 It does not go around other boxes; if they are in the way, use `\a`. When you move one of
 the boxes with `\m`, the line follows.
 
+In Markdown files, nvim-treesitter hides a `\` in front of characters such as `-`. DrawIt
+keeps those that belong to a sloped line visible, also when it is off.
+
 ### Text on a line
 
 Press `\t` on a line to write at both ends and in the middle, as for relations in a
