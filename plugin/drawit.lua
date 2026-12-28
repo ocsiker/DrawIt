@@ -28,6 +28,25 @@ for _, buf in ipairs(vim.api.nvim_list_bufs()) do
   end
 end
 
+-- So are sloped lines in Markdown. This waits for plugins that are loaded for the
+-- same event.
+local function show_strokes()
+  vim.schedule(function()
+    require("drawit.unhide").setup()
+  end)
+end
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("drawit-show-strokes", { clear = true }),
+  pattern = "*markdown*",
+  callback = show_strokes,
+})
+for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+  if vim.bo[buf].filetype:find("markdown") then
+    show_strokes()
+    break
+  end
+end
+
 local command = vim.api.nvim_create_user_command
 
 local function complete(words)
