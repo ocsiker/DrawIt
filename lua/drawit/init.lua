@@ -11,7 +11,6 @@ local M = {}
 ---@field maps table mappings to undo, see keymaps.lua
 ---@field mode_autocmd integer
 ---@field align fun() puts lines back in their columns after an edit
----@field before fun(): string[]? the text before the edit that is not aligned yet
 ---@field settle fun() takes the text as it is, without aligning anything
 ---@field connected? { cell: integer[], tick: integer } the line drawn last between two boxes
 ---@field drag? drawit.Drag
@@ -81,10 +80,6 @@ local function watch_edits(buf, state)
 
   local function last_change()
     return vim.fn.undotree().seq_last
-  end
-
-  function state.before()
-    return text
   end
 
   function state.settle()

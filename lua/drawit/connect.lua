@@ -442,31 +442,6 @@ function M.find_room(from, to, ends)
   return nil
 end
 
--- The ends of a sloped line between the sides of two boxes that face each other.
-local function facing(from, to)
-  local function middle(a, b)
-    return math.floor((a + b) / 2)
-  end
-  local r = {
-    row0 = middle(from.row0, from.row1),
-    col0 = middle(from.col0, from.col1),
-    row1 = middle(to.row0, to.row1),
-    col1 = middle(to.col0, to.col1),
-  }
-  if from.row1 + 1 < to.row0 then
-    r.row0, r.row1 = from.row1 + 1, to.row0 - 1
-  elseif to.row1 + 1 < from.row0 then
-    r.row0, r.row1 = from.row0 - 1, to.row1 + 1
-  elseif from.col1 + 1 < to.col0 then
-    r.col0, r.col1 = from.col1 + 1, to.col0 - 1
-  elseif to.col1 + 1 < from.col0 then
-    r.col0, r.col1 = from.col0 - 1, to.col1 + 1
-  else
-    return nil
-  end
-  return r
-end
-
 ---Draws a line from the box at the cursor to one that is chosen by letter. If the
 ---cursor is not in a box, the first one is chosen the same way.
 ---@param state drawit.State
@@ -494,13 +469,11 @@ function M.connect(state, opts)
   end
 
   if (config.options.connectors == "direct") ~= (opts.other or false) then
-    local region = facing(from, to)
-    if not region then
-      return "there is no room for a line between these boxes"
+    -- Loaded here because slopes.lua is needed only for this.
+    if not require("drawit.slopes").connect(canvas, boxes, from, to, state.mode, opts.arrow) then
+      return "there is no room for a sloped line here"
     end
-    -- Always sloped, whatever `connectors` says.
-    local other = config.options.connectors ~= "direct"
-    shapes[opts.arrow and "arrow" or "line"](region, state, other)
+    canvas:commit()
     return nil
   end
 

@@ -55,16 +55,8 @@ These work in Normal mode. Those marked with # take a count.
     <localleader>?	     list all keys
     <localleader>q	     stop
 
-							*drawit-diagonal*
-In Insert mode, Q and E draw diagonally up to the left and to the right, A and D
-down to the left and to the right. They draw on blank space and go on from a
-slope. Next to text, at most one blank away, and in a box they are typed; a
-frame around other boxes counts as blank space. |i_CTRL-V| before the letter
-always types it. The names in `keymaps` are `insert_draw_up_left`,
-`insert_draw_up_right`, `insert_draw_down_left` and `insert_draw_down_right`.
-
-In Normal mode, drawing diagonally has no keys by default. To have some, set
-`draw_up_left`, `draw_up_right`, `draw_down_left` and `draw_down_right`, see
+Drawing diagonally has no keys by default. To have some, set `draw_up_left`,
+`draw_up_right`, `draw_down_left` and `draw_down_right` in `keymaps`, see
 |drawit-options|.
 
 Drawing up from the first line and down from the last line adds lines. Lines
@@ -160,6 +152,8 @@ In Normal mode, these connect two boxes:
 Every other box on the screen gets a letter. Type the one to go to; any other
 key cancels. The line goes around text and other boxes, and crosses other
 lines only if it has to. If the cursor is not in a box, choose both boxes.
+A sloped line is straight, as close to a diagonal as it gets, and is not drawn
+if other boxes or text are in the way.
 
 							*drawit-label*
 <localleader>t		Ask for text to put on the line at the cursor, as

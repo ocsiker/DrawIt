@@ -1155,8 +1155,9 @@ local sloped = { "+---+", "| a |", "+---+", "     \\", "      \\", "       \\", 
 
 test("a slope that starts at a box leaves its side whole", function()
   local pair = { "+---+", "| a |", "+---+", "", "", "", "        +---+", "        | b |", "        +---+" }
-  eq(sloped, on(pair, "3G5|iDDDD<Esc>", "ascii"))
-  eq({ "+---+", "| a |", "+---+", "   \\", "    \\" }, on({ "+---+", "| a |", "+---+", "", "" }, "3G3|iDD<Esc>", "ascii"))
+  drawit.setup({ keymaps = { draw_down_right = "D" } })
+  eq(sloped, on(pair, "3G5|4D", "ascii"))
+  eq({ "+---+", "| a |", "+---+", "   \\", "    \\" }, on({ "+---+", "| a |", "+---+", "", "" }, "3G3|2D", "ascii"))
 end)
 
 test("slopes follow a moved frame", function()
@@ -1188,9 +1189,43 @@ test("slopes follow a moved frame", function()
   }, on(sloped, "2G3|\\m4l<CR>", "ascii"))
 end)
 
+test("connect two boxes with a sloped line", function()
+  local jump = require("drawit.jump")
+  local choose = jump.choose_box
+  jump.choose_box = function(boxes)
+    return boxes[#boxes]
+  end
+  local ok, err = pcall(function()
+    local pair = { "+---+", "| a |", "+---+", "", "", "           +---+", "           | b |", "           +---+" }
+    local arrow = {
+      "+---+",
+      "| a |\\",
+      "+---+ \\",
+      "       \\",
+      "        \\",
+      "         \\ +---+",
+      "          >| b |",
+      "           +---+",
+    }
+    eq(arrow, on(pair, "2G3|\\A", "ascii"))
+    eq("          \\| b |", on(pair, "2G3|\\L", "ascii")[7])
+    eq(arrow, on(pair, "2G3|\\A7G14|\\m3l<CR>\\m3h<CR>", "ascii"))
+    eq(vim.list_slice(pair, 1, 5), vim.list_slice(on(pair, "2G3|\\A4G8|\\x", "ascii"), 1, 5))
+    -- side by side
+    eq("| a |-------->| b |", on({ "+---+         +---+", "| a |         | b |", "+---+         +---+" }, "2G3|\\A", "ascii")[2])
+    -- no room, or a box in the way
+    local tight = { "+---+", "| a |", "+---+", "+---+", "| b |", "+---+" }
+    eq(tight, on(tight, "2G3|\\A", "ascii"))
+    local blocked = { "+---+", "| a |", "+---+", "", "+---+", "| c |", "+---+", "", "+---+", "| b |", "+---+" }
+    eq(blocked, on(blocked, "2G3|\\A", "ascii"))
+  end)
+  jump.choose_box = choose
+  assert(ok, err)
+end)
+
 test("a slope is taken up to its next bend", function()
   eq(
-    { "  +---+", "  | a |", "  +---+", "       |", "       |     +---+", "       ----->| b |", "             +---+" },
+    { "  +---+", "  | a |", "  +---+", "    -", "     \\-      +---+", "       ----->| b |", "             +---+" },
     on({ "+---+", "| a |", "+---+", "     \\", "      \\      +---+", "       ----->| b |", "             +---+" }, "2G3|\\m2l<CR>", "ascii")
   )
 end)
@@ -1333,51 +1368,6 @@ test("insert mode", function()
   start()
   keys("i<Right><Right><Esc>")
   eq({ "---" }, lines())
-end)
-
-test("Q, E, A and D draw in insert mode", function()
-  start({ "", "", "", "", "" })
-  keys("gg3|iAADDEEQQ<Esc>")
-  eq({ "  X", " / \\", "X   X", " \\ /", "  X" }, lines())
-  drawit.stop()
-  eq("", vim.fn.maparg("D", "i"))
-  keys("Go<C-u>D<Esc>")
-  eq("D", lines()[6])
-end)
-
-test("Q, E, A and D are typed as text", function()
-  local function typed(content, input)
-    vim.cmd.enew({ bang = true })
-    start(content)
-    keys(input)
-    return lines()
-  end
-  -- in a box, also after its side was pushed away
-  eq(
-    { "+---------+", "| Admin   |", "| QA,  ED |", "+---------+" },
-    typed({ "+---+", "|   |", "|   |", "+---+" }, "2G3|iAdmin<Esc>3G3|iQA,  ED<Esc>")
-  )
-  -- next to text, and as in a macro
-  eq({ "ID Date" }, typed({ "" }, "iID Date<Esc>"))
-  eq({ "Dxy" }, typed({ "xy" }, "iD<Esc>"))
-  eq({ "Ab" }, typed({ "" }, "i<C-v>Ab<Esc>"))
-  -- in replace mode
-  eq({ "D" }, typed({ "" }, "RD<Esc>"))
-  -- two blanks after text, and in a frame around another box
-  eq({ "ab  \\", "     \\" }, typed({ "ab  " }, "AD<Esc>"))
-  eq(
-    { "+---------+", "| +-+ \\   |", "| | |  \\  |", "| +-+     |", "+---------+" },
-    typed({ "+---------+", "| +-+     |", "| | |     |", "| +-+     |", "+---------+" }, "2G7|iD<Esc>")
-  )
-end)
-
-test("keys for diagonals in insert mode can be changed", function()
-  drawit.setup({ keymaps = { insert_draw_down_right = "<M-d>", insert_draw_up_left = false } })
-  start()
-  eq("", vim.fn.maparg("Q", "i"))
-  eq("", vim.fn.maparg("D", "i"))
-  keys("i<M-d><Esc>")
-  eq({ "\\", " \\" }, lines())
 end)
 
 -- mouse, in a child process because it needs a UI -----------------------------

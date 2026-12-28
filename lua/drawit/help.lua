@@ -10,13 +10,6 @@ local sections = {
     "Draw",
     { "draw left, down, up, right", "draw_left", "draw_down", "draw_up", "draw_right" },
     { "draw diagonally", "draw_up_left", "draw_up_right", "draw_down_left", "draw_down_right" },
-    {
-      "draw diagonally in insert mode",
-      "insert_draw_up_left",
-      "insert_draw_up_right",
-      "insert_draw_down_left",
-      "insert_draw_down_right",
-    },
     { "move without drawing", "move_left", "move_down", "move_up", "move_right" },
     { "arrowheads", "arrow_left", "arrow_right", "arrow_up", "arrow_down" },
     { "fat arrowheads", "fat_arrow_left", "fat_arrow_right", "fat_arrow_up", "fat_arrow_down" },
